@@ -109,7 +109,8 @@ Then fill in `server/.env`:
 | `MONGODB_URI` | Connection string, including the database name |
 | `JWT_SECRET` | Long random string that signs the login tokens |
 | `JWT_EXPIRES_IN` | Token lifetime, such as `1d` |
-| `CLIENT_ORIGIN` | The only origin the API accepts browser requests from |
+| `CLIENT_ORIGIN` | The only origin the API accepts browser requests from, with no `/` at the end |
+| `TRUST_PROXY` | How many proxies are in front of the API, 0 by default |
 
 The client calls `/api` on its own origin, which the dev server forwards to the API. Set `VITE_API_URL` when building if the API lives elsewhere.
 
@@ -145,6 +146,16 @@ To see the whole workflow, log in as `sde2`, start investigating "Search index o
 
 - `npm run make-admin -- you@example.com` makes a registered account an admin. Use it to create your first admin without the demo data.
 - `npm run migrate:assignees` converts data from before incidents could have several assignees. Stop the API first. It is safe to run twice.
+
+## Put it online
+
+The API runs on Render ([render.yaml](render.yaml)) and the client on Vercel ([client/vercel.json](client/vercel.json)).
+
+1. **Database:** use a separate MongoDB Atlas database, allow connections from Render, and add the demo data by running `npm run seed --prefix server` with `MONGODB_URI` set to it. The demo passwords are public, so keep nothing private in it.
+2. **API:** in Render, create a Blueprint from this repository. Enter `MONGODB_URI`, and the client's address as `CLIENT_ORIGIN`.
+3. **Client:** in Vercel, import this repository with `client` as the root directory. Set `VITE_API_URL` to the API's address followed by `/api`.
+
+On Render's free plan the API sleeps after 15 minutes without visitors, and the next request takes about a minute.
 
 ## Tests
 
@@ -195,4 +206,4 @@ Code0's **Code Graph** draws the project as a map of modules, files and routes. 
 - Comments can't be edited or deleted.
 - A Team Lead can approve a resolution they proposed themselves.
 - No password reset. Login tokens can't be revoked one by one, only by deactivating the account.
-- The login rate limit counts by IP address. Behind a proxy, set Express's `trust proxy` first, or all users share one limit.
+- The login rate limit counts by IP address. Behind a proxy, set `TRUST_PROXY`, or all users share one limit.
