@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '../context/AuthContext';
+import { TeamProvider } from '../context/TeamContext';
 import { ToastProvider } from '../components/Toast';
 
 // Renders `element` at `path` inside the real providers, with simple marker
@@ -13,11 +14,13 @@ export function renderWithProviders(element, { path = '/', initialEntries = [pat
     >
       <ToastProvider>
         <AuthProvider>
-          <Routes>
-            <Route path={path} element={element} />
-            <Route path="/login" element={<div>Login page</div>} />
-            <Route path="/dashboard" element={<div>Dashboard page</div>} />
-          </Routes>
+          <TeamProvider>
+            <Routes>
+              <Route path={path} element={element} />
+              <Route path="/login" element={<div>Login page</div>} />
+              <Route path="/dashboard" element={<div>Dashboard page</div>} />
+            </Routes>
+          </TeamProvider>
         </AuthProvider>
       </ToastProvider>
     </MemoryRouter>
