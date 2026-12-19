@@ -36,5 +36,33 @@ export function formatFieldValue(field, value) {
   return value || '—';
 }
 
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+// "just now", "5 min ago", "2h ago", "3 days ago", then the date after a month.
+export function timeAgo(value, now = Date.now()) {
+  const age = now - new Date(value).getTime();
+  if (age < MINUTE_MS) return 'just now';
+  if (age < HOUR_MS) return `${Math.floor(age / MINUTE_MS)} min ago`;
+  if (age < DAY_MS) return `${Math.floor(age / HOUR_MS)}h ago`;
+  const days = Math.floor(age / DAY_MS);
+  if (days === 1) return '1 day ago';
+  if (days < 30) return `${days} days ago`;
+  return new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium' });
+}
+
+// "Today", "Yesterday", then the date.
+export function formatDay(value, now = new Date()) {
+  const date = new Date(value);
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (date.toDateString() === now.toDateString()) return 'Today';
+  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return date.toLocaleDateString(undefined, { dateStyle: 'medium' });
+}
+
+export const formatTime = (value) => new Date(value).toLocaleTimeString(undefined, { timeStyle: 'short' });
+
 export const formatDate = (value) =>
   value ? new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';

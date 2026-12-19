@@ -1,25 +1,22 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { SeverityBadge, StatusBadge } from '../components/Badges';
+import TimeAgo from '../components/TimeAgo';
 import { useToast } from '../components/Toast';
-import { useAuth } from '../context/AuthContext';
 import { listIncidents } from '../api/incidents';
 import { listTeams } from '../api/teams';
 import useDebouncedValue from '../hooks/useDebouncedValue';
-import { can } from '../utils/permissions';
 import {
   SEVERITIES,
   SEVERITY_LABELS,
   STATUSES,
   STATUS_LABELS,
-  formatDate,
 } from '../utils/incidentLabels';
 
 const PAGE_SIZE = 20;
 const FILTER_KEYS = ['q', 'status', 'severity', 'service', 'team', 'assignee', 'page'];
 
 export default function IncidentsPage() {
-  const { user, memberships } = useAuth();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [teams, setTeams] = useState([]);
@@ -75,23 +72,15 @@ export default function IncidentsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queryKey]);
 
-  const canCreateSomewhere =
-    can('createIncident', { user, role: null }) ||
-    memberships.some((m) => can('createIncident', { user, role: m.role }));
   const totalPages = result ? Math.max(1, Math.ceil(result.total / PAGE_SIZE)) : 1;
 
   return (
     <section>
       <div className="page-header">
         <h1>Incidents</h1>
-        {canCreateSomewhere && (
-          <Link to="/incidents/new" className="btn">
-            New incident
-          </Link>
-        )}
       </div>
 
-      <div className="filters card">
+      <div className="filters">
         <input
           type="search"
           aria-label="Search titles"
@@ -101,6 +90,7 @@ export default function IncidentsPage() {
         />
         <select aria-label="Status" value={filters.status} onChange={(e) => setFilter('status', e.target.value)}>
           <option value="">All statuses</option>
+          <option value="unresolved">All unresolved</option>
           {STATUSES.map((s) => (
             <option key={s} value={s}>
               {STATUS_LABELS[s]}
@@ -149,7 +139,7 @@ export default function IncidentsPage() {
       {result?.items.length === 0 && <div className="empty-state">No incidents match these filters.</div>}
       {result?.items.length > 0 && (
         <>
-          <table className="table">
+          <table className="table incident-table">
             <thead>
               <tr>
                 <th>Title</th>
@@ -168,7 +158,7 @@ export default function IncidentsPage() {
                     <Link to={`/incidents/${incident._id}`}>{incident.title}</Link>
                   </td>
                   <td>
-                    <SeverityBadge severity={incident.severity} />
+                    <SeverityBadge severity={incident.severity} status={incident.status} />
                   </td>
                   <td>
                     <StatusBadge status={incident.status} />
@@ -182,7 +172,9 @@ export default function IncidentsPage() {
                       <span className="muted">Unassigned</span>
                     )}
                   </td>
-                  <td className="muted">{formatDate(incident.createdAt)}</td>
+                  <td className="muted">
+                    <TimeAgo date={incident.createdAt} />
+                  </td>
                 </tr>
               ))}
             </tbody>

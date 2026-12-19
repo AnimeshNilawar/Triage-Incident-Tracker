@@ -116,7 +116,7 @@ function UserTable() {
   return (
     <section>
       <h1>Users</h1>
-      <div className="filters card">
+      <div className="filters">
         <input
           type="search"
           aria-label="Search users"

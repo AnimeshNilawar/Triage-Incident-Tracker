@@ -83,16 +83,4 @@ describe('IncidentsPage', () => {
       expect.objectContaining({ status: 'open', page: 1 })
     );
   });
-
-  it('offers New incident to an SDE', async () => {
-    openListAs('sde', { items: [], total: 0, page: 1, limit: 20 });
-    expect(await screen.findByRole('link', { name: 'New incident' })).toBeInTheDocument();
-  });
-
-  it('hides New incident from a Viewer', async () => {
-    openListAs('viewer', { items: [], total: 0, page: 1, limit: 20 });
-    // The page only renders once the session (and so the role) has loaded.
-    await screen.findByText('No incidents match these filters.');
-    expect(screen.queryByRole('link', { name: 'New incident' })).not.toBeInTheDocument();
-  });
 });
