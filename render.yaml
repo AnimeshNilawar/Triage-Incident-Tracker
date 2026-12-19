@@ -17,8 +17,9 @@ services:
         generateValue: true
       - key: JWT_EXPIRES_IN
         value: 1d
+      # Render puts three proxies in front of the app.
       - key: TRUST_PROXY
-        value: '1'
+        value: '3'
       # Asked for in the dashboard, so they never end up in the repository.
       - key: MONGODB_URI
         sync: false

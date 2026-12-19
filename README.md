@@ -2,6 +2,8 @@
 
 An incident tracker for engineering teams. Teams log, assign, resolve and review production incidents, with a different role per team and a git-like history for every incident.
 
+**Live demo:** <https://triage-incident-tracker.vercel.app>. Log in as `lead@triage.demo` with the password `triage-demo`, or use any other [demo account](#demo-accounts). The first login can take about a minute, because the free server sleeps when nobody is using it.
+
 ![The dashboard of a Team Lead](docs/screenshots/dashboard.png)
 
 **Contents:** [Features](#features) · [Screenshots](#screenshots) · [Technologies](#technologies) · [Architecture](#architecture) · [Setup](#setup) · [Run the app](#run-the-app) · [Tests](#tests) · [How I used Code0](#how-i-used-code0) · [Known limitations](#known-limitations)
