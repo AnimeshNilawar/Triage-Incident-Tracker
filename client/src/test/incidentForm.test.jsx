@@ -9,7 +9,7 @@ import * as incidentsApi from '../api/incidents';
 import * as teamsApi from '../api/teams';
 
 vi.mock('../api/auth', () => ({ login: vi.fn(), register: vi.fn(), fetchMe: vi.fn() }));
-vi.mock('../api/teams', () => ({ listTeams: vi.fn() }));
+vi.mock('../api/teams', () => ({ listTeams: vi.fn(), getTeam: vi.fn() }));
 vi.mock('../api/incidents', () => ({
   createIncident: vi.fn(),
   getIncident: vi.fn(),
@@ -36,6 +36,21 @@ function openNewFormAs(role) {
     memberships: [{ team: platform, role }],
   });
   teamsApi.listTeams.mockResolvedValue([{ ...platform, myRole: role, memberCount: 3 }]);
+  teamsApi.getTeam.mockResolvedValue({
+    team: platform,
+    members: [
+      {
+        _id: 'm2',
+        role: 'sde',
+        user: { _id: 'u2', name: 'Rahul', email: 'rahul@example.com', isActive: true },
+      },
+      {
+        _id: 'm3',
+        role: 'manager',
+        user: { _id: 'u3', name: 'Meera', email: 'meera@example.com', isActive: true },
+      },
+    ],
+  });
   renderWithProviders(<IncidentFormPage />, {
     path: '/incidents/new',
     signedIn: true,
@@ -83,13 +98,31 @@ describe('IncidentFormPage', () => {
   it('only offers the assignee field to roles that can assign', async () => {
     openNewFormAs('sde');
     await screen.findByLabelText('Title');
-    expect(screen.queryByLabelText('Assignee email (optional)')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Assignees (optional)')).not.toBeInTheDocument();
   });
 
-  it('shows a server field error next to the assignee field', async () => {
+  it('lets a Team Lead pick assignees by name and sends their emails', async () => {
+    incidentsApi.createIncident.mockResolvedValue({ _id: 'inc-1' });
+    openNewFormAs('team_lead');
+
+    await userEvent.type(await screen.findByLabelText('Title'), 'Checkout latency spike');
+    await userEvent.type(screen.getByLabelText('Affected service'), 'checkout-api');
+    await userEvent.type(screen.getByLabelText('Description'), 'p99 above 4s');
+    await userEvent.type(screen.getByLabelText('Assignees (optional)'), 'rah');
+    await userEvent.click(await screen.findByText('Rahul'));
+    await userEvent.type(screen.getByLabelText('Assignees (optional)'), 'mee');
+    await userEvent.click(await screen.findByText('Meera'));
+    await userEvent.click(screen.getByRole('button', { name: 'Create incident' }));
+
+    expect(incidentsApi.createIncident).toHaveBeenCalledWith(
+      expect.objectContaining({ assigneeEmails: ['rahul@example.com', 'meera@example.com'] })
+    );
+  });
+
+  it('shows a server assignee error under the picker', async () => {
     incidentsApi.createIncident.mockRejectedValue(
       new ApiError(422, 'This person can’t be assigned to the incident', [
-        { field: 'assigneeEmail', message: 'Must be an active Manager, Team Lead or SDE on this team' },
+        { field: 'assigneeEmails', message: 'Must be an active Manager, Team Lead or SDE on this team' },
       ])
     );
     openNewFormAs('team_lead');
@@ -97,13 +130,13 @@ describe('IncidentFormPage', () => {
     await userEvent.type(await screen.findByLabelText('Title'), 'Checkout latency spike');
     await userEvent.type(screen.getByLabelText('Affected service'), 'checkout-api');
     await userEvent.type(screen.getByLabelText('Description'), 'p99 above 4s');
-    await userEvent.type(screen.getByLabelText('Assignee email (optional)'), 'viewer@example.com');
+    await userEvent.type(screen.getByLabelText('Assignees (optional)'), 'rah');
+    await userEvent.click(await screen.findByText('Rahul'));
     await userEvent.click(screen.getByRole('button', { name: 'Create incident' }));
 
     expect(
       await screen.findByText('Must be an active Manager, Team Lead or SDE on this team')
     ).toBeInTheDocument();
-    expect(screen.getByLabelText('Assignee email (optional)')).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('tells a Viewer they cannot report incidents', async () => {

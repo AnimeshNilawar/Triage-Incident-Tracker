@@ -157,7 +157,7 @@ export default function IncidentsPage() {
                 <th>Status</th>
                 <th>Service</th>
                 <th>Team</th>
-                <th>Assignee</th>
+                <th>Assignees</th>
                 <th>Created</th>
               </tr>
             </thead>
@@ -175,7 +175,13 @@ export default function IncidentsPage() {
                   </td>
                   <td>{incident.service}</td>
                   <td>{incident.team?.name}</td>
-                  <td>{incident.assignee?.name ?? <span className="muted">Unassigned</span>}</td>
+                  <td>
+                    {incident.assignees.length > 0 ? (
+                      incident.assignees.map((a) => a.name).join(', ')
+                    ) : (
+                      <span className="muted">Unassigned</span>
+                    )}
+                  </td>
                   <td className="muted">{formatDate(incident.createdAt)}</td>
                 </tr>
               ))}

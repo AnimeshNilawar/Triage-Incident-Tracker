@@ -108,6 +108,14 @@ describe('can()', () => {
     expect(can('assignManagerRole', { user: member, role: 'team_lead' })).toBe(false);
   });
 
+  it('gives every assigned SDE the assignee rights', () => {
+    const user = { _id: 'u1', globalRole: 'member' };
+    const incident = { createdBy: { _id: 'u9' }, assignees: [{ _id: 'u2' }, { _id: 'u1' }] };
+    expect(can('editIncident', { user, role: 'sde', incident })).toBe(true);
+    expect(can('proposeResolution', { user, role: 'sde', incident })).toBe(true);
+    expect(can('editIncident', { user, role: 'sde', incident: { ...incident, assignees: [] } })).toBe(false);
+  });
+
   it('throws for an unknown action so typos are caught', () => {
     expect(() => can('fly', { user: member })).toThrow('Unknown permission: fly');
   });

@@ -17,7 +17,8 @@ const isTeamLeader = (role) => role === 'manager' || role === 'team_lead';
 const isWorker = (role) => isTeamLeader(role) || role === 'sde';
 
 const sameUser = (ref, userId) => Boolean(ref) && String(ref._id ?? ref) === String(userId);
-const isAssignee = (user, incident) => sameUser(incident?.assignee, user?._id);
+const isAssignee = (user, incident) =>
+  (incident?.assignees ?? []).some((ref) => sameUser(ref, user?._id));
 const isCreatorOrAssignee = (user, incident) =>
   sameUser(incident?.createdBy, user?._id) || isAssignee(user, incident);
 

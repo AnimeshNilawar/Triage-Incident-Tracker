@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import AssigneePicker from '../components/AssigneePicker';
 import FormField from '../components/FormField';
 import { MarkdownEditor } from '../components/LazyMarkdown';
 import { useToast } from '../components/Toast';
@@ -9,6 +10,7 @@ import { createIncident, getIncident, updateIncident } from '../api/incidents';
 import { listTeams } from '../api/teams';
 import { can } from '../utils/permissions';
 import { toFieldErrors } from '../utils/formErrors';
+import { tidyMarkdown } from '../utils/markdown';
 import { SEVERITIES, SEVERITY_LABELS } from '../utils/incidentLabels';
 
 const EMPTY = {
@@ -17,7 +19,7 @@ const EMPTY = {
   severity: 'medium',
   service: '',
   team: '',
-  assigneeEmail: '',
+  assigneeEmails: [],
   message: '',
 };
 
@@ -70,7 +72,7 @@ export default function IncidentFormPage() {
           severity: found.severity,
           service: found.service,
           team: found.team._id,
-          assigneeEmail: found.assignee?.email ?? '',
+          assigneeEmails: found.assignees.map((a) => a.email),
           message: '',
         });
       })
@@ -88,7 +90,11 @@ export default function IncidentFormPage() {
     setValues((current) => ({ ...current, [name]: value }));
     setErrors((current) => ({ ...current, [name]: undefined }));
   };
-  const handleChange = (event) => setField(event.target.name, event.target.value);
+  const handleChange = (event) => {
+    setField(event.target.name, event.target.value);
+    // Assignees picked from one team are not valid on another.
+    if (event.target.name === 'team') setField('assigneeEmails', []);
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -98,14 +104,13 @@ export default function IncidentFormPage() {
 
     const payload = {
       title: values.title,
-      description: values.description,
+      description: tidyMarkdown(values.description),
       service: values.service,
     };
     if (canSetSeverity) payload.severity = values.severity;
-    if (canAssign) payload.assigneeEmail = values.assigneeEmail.trim();
+    if (canAssign) payload.assigneeEmails = values.assigneeEmails;
     if (isNew) {
       payload.team = values.team;
-      if (!payload.assigneeEmail) delete payload.assigneeEmail;
     } else if (values.message.trim()) {
       payload.message = values.message.trim();
     }
@@ -193,15 +198,15 @@ export default function IncidentFormPage() {
           />
         </div>
 
-        {canAssign && (
-          <FormField
-            label="Assignee email (optional)"
-            name="assigneeEmail"
-            type="email"
-            placeholder="name@company.com"
-            value={values.assigneeEmail}
-            onChange={handleChange}
-            error={errors.assigneeEmail}
+        {canAssign && values.team && (
+          <AssigneePicker
+            // Re-mount when the team changes so the member list reloads.
+            key={values.team}
+            teamId={values.team}
+            label="Assignees (optional)"
+            selectedEmails={values.assigneeEmails}
+            onChange={(emails) => setField('assigneeEmails', emails)}
+            error={errors.assigneeEmails}
           />
         )}
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import AssigneePicker from '../components/AssigneePicker';
 import { SeverityBadge, StatusBadge } from '../components/Badges';
 import { MarkdownView } from '../components/LazyMarkdown';
 import { useToast } from '../components/Toast';
@@ -9,22 +10,31 @@ import { deleteIncident, getIncident, updateIncident } from '../api/incidents';
 import { can, ROLE_LABELS } from '../utils/permissions';
 import { formatDate } from '../utils/incidentLabels';
 
+const sameEmails = (a, b) => a.length === b.length && a.every((email) => b.includes(email));
+
 function AssignForm({ incident, onAssigned }) {
   const toast = useToast();
-  const [email, setEmail] = useState(incident.assignee?.email ?? '');
+  const current = incident.assignees.map((a) => a.email);
+  const [picked, setPicked] = useState(current);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const changePicked = (emails) => {
+    setPicked(emails);
+    setError('');
+  };
 
   const submit = async (event) => {
     event.preventDefault();
     setSaving(true);
     setError('');
     try {
-      const updated = await updateIncident(incident._id, { assigneeEmail: email.trim() });
-      toast.success(updated.assignee ? `Assigned to ${updated.assignee.name}` : 'Incident unassigned');
+      const updated = await updateIncident(incident._id, { assigneeEmails: picked });
+      const names = updated.assignees.map((a) => a.name).join(', ');
+      toast.success(names ? `Assigned to ${names}` : 'Incident unassigned');
       onAssigned(updated);
     } catch (err) {
-      const fieldError = err.errors?.find((e) => e.field === 'assigneeEmail');
+      const fieldError = err.errors?.find((e) => e.field === 'assigneeEmails');
       if (fieldError) setError(fieldError.message);
       else toast.error(err.message);
     } finally {
@@ -34,24 +44,30 @@ function AssignForm({ incident, onAssigned }) {
 
   return (
     <form className="assign-form" onSubmit={submit} noValidate>
-      <label htmlFor="assign-email">Assignee email</label>
-      <div className="assign-row">
-        <input
-          id="assign-email"
-          type="email"
-          placeholder="Leave empty to unassign"
-          value={email}
-          aria-invalid={Boolean(error)}
-          onChange={(event) => {
-            setEmail(event.target.value);
-            setError('');
-          }}
-        />
-        <button type="submit" className="btn btn-small" disabled={saving}>
-          {saving ? 'Saving…' : 'Assign'}
-        </button>
+      <AssigneePicker
+        teamId={incident.team._id}
+        label="Assign to"
+        selectedEmails={picked}
+        error={error}
+        onChange={changePicked}
+      />
+      <div className="form-actions">
+        {!sameEmails(picked, current) && (
+          <button type="submit" className="btn btn-small" disabled={saving}>
+            {saving ? 'Saving…' : 'Save assignees'}
+          </button>
+        )}
+        {picked.length > 1 && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-small"
+            disabled={saving}
+            onClick={() => changePicked([])}
+          >
+            Clear all
+          </button>
+        )}
       </div>
-      {error && <span className="field-error">{error}</span>}
     </form>
   );
 }
@@ -142,8 +158,15 @@ export default function IncidentDetailPage() {
             </dd>
             <dt>Service</dt>
             <dd>{incident.service}</dd>
-            <dt>Assignee</dt>
-            <dd>{incident.assignee ? `${incident.assignee.name} (${incident.assignee.email})` : 'Unassigned'}</dd>
+            <dt>Assignees</dt>
+            <dd>
+              {incident.assignees.length === 0 && 'Unassigned'}
+              {incident.assignees.map((a) => (
+                <div key={a._id}>
+                  {a.name} <span className="muted">{a.email}</span>
+                </div>
+              ))}
+            </dd>
             <dt>Reported by</dt>
             <dd>{incident.createdBy?.name}</dd>
             <dt>Created</dt>

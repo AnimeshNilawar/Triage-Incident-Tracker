@@ -21,7 +21,10 @@ const incidents = [
     status: 'investigating',
     service: 'postgres',
     team: platform,
-    assignee: { _id: 'u2', name: 'Rahul', email: 'rahul@example.com' },
+    assignees: [
+      { _id: 'u2', name: 'Rahul', email: 'rahul@example.com' },
+      { _id: 'u3', name: 'Meera', email: 'meera@example.com' },
+    ],
     createdAt: '2026-12-18T10:00:00.000Z',
   },
   {
@@ -31,7 +34,7 @@ const incidents = [
     status: 'open',
     service: 'web',
     team: platform,
-    assignee: null,
+    assignees: [],
     createdAt: '2026-12-17T09:00:00.000Z',
   },
 ];
@@ -58,7 +61,7 @@ describe('IncidentsPage', () => {
     const row = (await screen.findByRole('link', { name: 'Database failover' })).closest('tr');
     expect(within(row).getByText('Critical')).toBeInTheDocument();
     expect(within(row).getByText('Investigating')).toBeInTheDocument();
-    expect(within(row).getByText('Rahul')).toBeInTheDocument();
+    expect(within(row).getByText('Rahul, Meera')).toBeInTheDocument();
 
     const second = screen.getByRole('link', { name: 'Slow dashboard' }).closest('tr');
     expect(within(second).getByText('Unassigned')).toBeInTheDocument();
