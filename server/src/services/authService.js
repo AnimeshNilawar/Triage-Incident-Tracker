@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const Membership = require('../models/Membership');
 const env = require('../config/env');
 const { ConflictError, UnauthorizedError, ForbiddenError } = require('../utils/AppError');
 
@@ -33,9 +34,18 @@ async function login({ email, password }) {
   return { user, token: signToken(user) };
 }
 
-// Teams and memberships arrive in Phase 2; until then a user has none.
+// The user plus every team they belong to and their role on it.
 async function getProfile(user) {
-  return { user, memberships: [] };
+  const memberships = await Membership.find({ user: user._id })
+    .populate('team', 'name')
+    .sort({ joinedAt: 1 })
+    .lean();
+  return {
+    user,
+    memberships: memberships
+      .filter((m) => m.team)
+      .map((m) => ({ team: { _id: m.team._id, name: m.team.name }, role: m.role })),
+  };
 }
 
 module.exports = { register, login, getProfile, signToken };
