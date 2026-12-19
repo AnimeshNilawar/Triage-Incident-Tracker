@@ -4,6 +4,22 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Triage · Incident Tracker</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // Set before anything is drawn, so a dark page never flashes white.
+      // See src/utils/theme.js.
+      (function () {
+        var theme = null;
+        try {
+          theme = localStorage.getItem('triage.theme');
+        } catch (err) {
+          // Storage is blocked: use the light theme.
+        }
+        var root = document.documentElement;
+        root.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+        root.dataset.colorMode = root.dataset.theme; // the markdown editor's own switch
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

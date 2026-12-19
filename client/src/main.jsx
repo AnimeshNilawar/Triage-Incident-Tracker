@@ -5,6 +5,7 @@ import App from './App';
 import { AuthProvider } from './context/AuthContext';
 import { TeamProvider } from './context/TeamContext';
 import { ToastProvider } from './components/Toast';
+import '@fontsource-variable/nunito';
 import './index.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(

@@ -10,8 +10,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/nunito": "^5.3.1",
     "@uiw/react-md-editor": "^4.0.4",
     "axios": "^1.7.7",
+    "lucide-react": "^1.94.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.0",

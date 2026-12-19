@@ -10,7 +10,7 @@ export default function MarkdownView({ source, empty = 'Nothing written yet.' })
     return <p className="muted">{empty}</p>;
   }
   return (
-    <div className="markdown-view" data-color-mode="light">
+    <div className="markdown-view">
       <MDEditor.Markdown
         source={tidyMarkdown(source)}
         remarkPlugins={remarkPlugins}

@@ -11,7 +11,7 @@ export default function MarkdownEditor({ label, value, onChange, error, height =
   const id = useId();
   const errorId = `${id}-error`;
   return (
-    <div className={`field markdown-field${error ? ' has-error' : ''}`} data-color-mode="light">
+    <div className={`field markdown-field${error ? ' has-error' : ''}`}>
       <label htmlFor={id}>{label}</label>
       <MDEditor
         value={value}
