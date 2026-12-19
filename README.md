@@ -2,76 +2,59 @@
 
 An incident tracker for engineering teams. Teams log, assign, resolve and review production incidents, with a different role per team and a git-like history for every incident.
 
-- **Teams and roles:** the same person can be a Team Lead on one team and an SDE on another.
-- **Workflow with approval:** Open → Investigating → Resolution proposed → Resolved → Closed.
-- **History:** every change is a numbered version you can view, compare and revert.
-- **Comments and timeline** on each incident, and **escalation** to a manager.
-- **Dashboards** for each role, and an **admin panel** for accounts.
+![The dashboard of a Team Lead](docs/screenshots/dashboard.png)
 
-Built with MongoDB, Express, React and Node.js. [Project-Details.md](Project-Details.md) is the full specification.
+**Contents:** [Features](#features) · [Screenshots](#screenshots) · [Technologies](#technologies) · [Architecture](#architecture) · [Setup](#setup) · [Run the app](#run-the-app) · [Tests](#tests) · [How I used Code0](#how-i-used-code0) · [Known limitations](#known-limitations)
 
-## Run it
+## Features
 
-You need Node.js 18 or later and a MongoDB **replica set**. MongoDB Atlas is one already, including the free tier. A plain local `mongod` is not, and the transactions this app uses will fail on it.
+- **Teams and roles:** the same person can be a Team Lead on one team and an SDE on another. The API enforces every permission.
+- **Incidents:** create, edit, search and filter them, with Markdown descriptions, four severities and up to 10 assignees.
+- **Workflow with approval:** Open → Investigating → Resolution proposed → Resolved → Closed. A lead or manager approves or rejects each proposed fix, and can reopen an incident.
+- **Git-like history:** every change is a numbered version you can view, compare and revert.
+- **Comments and timeline** on each incident, and **escalation** of critical ones to a manager.
+- **Dashboards** for each role, where a Team Lead can approve or reject proposals directly.
+- **Admin panel:** change global roles and deactivate or reactivate accounts.
+- **Light and dark themes**, and a layout that works on phones.
 
-```bash
-npm install --prefix server
-npm install --prefix client
-cp server/.env.example server/.env    # then fill it in
+## Screenshots
 
-npm run seed --prefix server          # optional demo data
-npm run dev --prefix server           # API on http://localhost:5000
-npm run dev --prefix client           # app on http://localhost:5173
-```
-
-| Variable (`server/.env`) | Purpose |
+| Incident page | Version history |
 | --- | --- |
-| `PORT` | API port, 5000 by default |
-| `MONGODB_URI` | Connection string, including the database name |
-| `JWT_SECRET` | Long random string that signs the login tokens |
-| `JWT_EXPIRES_IN` | Token lifetime, such as `1d` |
-| `CLIENT_ORIGIN` | The only origin the API accepts browser requests from |
+| ![An incident waiting for approval](docs/screenshots/incident.png) | ![Two versions compared](docs/screenshots/history.png) |
+| **Incident list** | **Timeline, dark theme** |
+| ![The incident list with its filters](docs/screenshots/incidents.png) | ![The timeline in the dark theme](docs/screenshots/timeline-dark.png) |
 
-The client calls `/api` on its own origin, which the dev server forwards to the API. Set `VITE_API_URL` when building if the API lives elsewhere.
+<p>
+  <img src="docs/screenshots/phone-incidents.png" width="240" alt="The incident list on a phone">
+  <img src="docs/screenshots/phone-incident.png" width="240" alt="An incident on a phone">
+</p>
 
-### Demo accounts
+## Technologies
 
-`npm run seed` adds two teams, nine people and ten incidents at different stages. It never deletes anything, stops if the demo accounts exist, and refuses to run with `NODE_ENV=production`. The password is always `triage-demo`.
-
-| Email | Role |
+| Part | Used |
 | --- | --- |
-| `admin@triage.demo` | Admin |
-| `manager@triage.demo` | Manager of Platform and Payments |
-| `lead@triage.demo` | Team Lead on Platform, SDE on Payments |
-| `lead2@triage.demo` | Team Lead on Payments |
-| `sde@triage.demo` | SDE on Platform |
-| `sde2@triage.demo` | SDE on Platform and Payments |
-| `viewer@triage.demo` | Viewer on Platform |
-| `newcomer@triage.demo` | On no team yet, to try adding a member |
-| `inactive@triage.demo` | Deactivated, so login is refused until an admin reactivates it |
+| Frontend | React 18, Vite, React Router, Axios, Recharts, `@uiw/react-md-editor`, plain CSS |
+| Backend | Node.js, Express, Mongoose, zod |
+| Database | MongoDB, with transactions |
+| Security | JWT, bcrypt, Helmet, login rate limiting, sanitised Markdown |
+| Tests | Jest, Supertest and an in-memory MongoDB for the API; Vitest and React Testing Library for the client |
 
-To see the whole workflow, log in as `sde2`, start investigating "Search index out of date" and propose a resolution. Then log in as `lead` to reject or approve it.
+## Architecture
 
-### Other scripts (in `server/`)
+A React single-page app calls a JSON API, which is the only part that talks to the database.
 
-- `npm run make-admin -- you@example.com` makes a registered account an admin. Use it to create your first admin without the demo data.
-- `npm run migrate:assignees` converts data from before incidents could have several assignees. Stop the API first. It is safe to run twice.
-
-## Tests
-
-```bash
-npm test --prefix server    # Jest and Supertest, on an in-memory replica set
-npm test --prefix client    # Vitest and React Testing Library
-```
-
-The first server run downloads a MongoDB binary.
-
-## How it works
-
-```text
-client/src   pages → components → api (Axios)
-server/src   routes → middleware → controllers → services → models
-                                                 ↳ policies
+```mermaid
+flowchart LR
+  subgraph Client["client/ (React)"]
+    Pages --> Components --> Axios["api/ (Axios)"]
+  end
+  subgraph Server["server/ (Express)"]
+    Routes --> Middleware --> Controllers --> Services --> Models
+    Services --> Policies
+  end
+  Axios -- "JSON + JWT" --> Routes
+  Models --> DB[(MongoDB)]
 ```
 
 A request to change an incident passes through:
@@ -105,6 +88,104 @@ Every change to an incident's content goes through one function, which in a sing
 A unique index on `(incident, version)` backs this up. An edit that changes nothing writes nothing.
 
 Reverting writes a **new** version with the old content, so history is never rewritten. It leaves the status and team alone, so it can't be used to skip approval.
+
+## Setup
+
+You need Node.js 18 or later and a MongoDB **replica set**. MongoDB Atlas is one already, including the free tier. A plain local `mongod` is not, and the transactions this app uses will fail on it.
+
+```bash
+git clone https://github.com/AnimeshNilawar/Triage-Incident-Tracker.git
+cd Triage-Incident-Tracker
+npm install --prefix server
+npm install --prefix client
+cp server/.env.example server/.env
+```
+
+Then fill in `server/.env`:
+
+| Variable (`server/.env`) | Purpose |
+| --- | --- |
+| `PORT` | API port, 5000 by default |
+| `MONGODB_URI` | Connection string, including the database name |
+| `JWT_SECRET` | Long random string that signs the login tokens |
+| `JWT_EXPIRES_IN` | Token lifetime, such as `1d` |
+| `CLIENT_ORIGIN` | The only origin the API accepts browser requests from |
+
+The client calls `/api` on its own origin, which the dev server forwards to the API. Set `VITE_API_URL` when building if the API lives elsewhere.
+
+## Run the app
+
+```bash
+npm run seed --prefix server    # optional: adds the demo data
+npm run dev --prefix server     # API on http://localhost:5000
+npm run dev --prefix client     # in a second terminal: app on http://localhost:5173
+```
+
+Open <http://localhost:5173> and log in with a demo account, or register your own.
+
+### Demo accounts
+
+`npm run seed` adds two teams, nine people and ten incidents at different stages. It never deletes anything, stops if the demo accounts exist, and refuses to run with `NODE_ENV=production`. The password is always `triage-demo`.
+
+| Email | Role |
+| --- | --- |
+| `admin@triage.demo` | Admin |
+| `manager@triage.demo` | Manager of Platform and Payments |
+| `lead@triage.demo` | Team Lead on Platform, SDE on Payments |
+| `lead2@triage.demo` | Team Lead on Payments |
+| `sde@triage.demo` | SDE on Platform |
+| `sde2@triage.demo` | SDE on Platform and Payments |
+| `viewer@triage.demo` | Viewer on Platform |
+| `newcomer@triage.demo` | On no team yet, to try adding a member |
+| `inactive@triage.demo` | Deactivated, so login is refused until an admin reactivates it |
+
+To see the whole workflow, log in as `sde2`, start investigating "Search index out of date" and propose a resolution. Then log in as `lead` to reject or approve it.
+
+### Other scripts (in `server/`)
+
+- `npm run make-admin -- you@example.com` makes a registered account an admin. Use it to create your first admin without the demo data.
+- `npm run migrate:assignees` converts data from before incidents could have several assignees. Stop the API first. It is safe to run twice.
+
+## Tests
+
+```bash
+npm test --prefix server    # Jest and Supertest, on an in-memory replica set
+npm test --prefix client    # Vitest and React Testing Library
+```
+
+The first server run downloads a MongoDB binary.
+
+## How I used Code0
+
+[Code0](https://marketplace.visualstudio.com/items?itemName=frigga.code0) is an AI coding extension from [Frigga Cloud](https://www.frigga.cloud/codezero). I started from a written specification, [Project-Details.md](Project-Details.md). Code0 turned it into a plan of full-stack steps, which I approved before any code was written. The plan's checklist is in [.code0/tasks](.code0/tasks/6b264ce21b66acaa64ce6cef.md). Code0 then worked through it in small tasks, each saved as its own commit named `code0: task …`, so its work can be read one piece at a time.
+
+### Tasks I used it for
+
+1. **Project foundation and login**: the Express and React projects, registration and login with JWT, shared error handling, and the first tests.
+2. **Teams and roles** : team membership, the permission rules and their tests, and the team pages.
+3. **Incident data model and permissions** : incidents, numbered revisions, and the policy that decides who can do what.
+4. **Incident API and its tests**: creating, editing, listing and filtering incidents, with a version saved for every change.
+5. **Incident screens** : the filterable list, the Markdown form and the detail page, with tests.
+
+### Understanding the code
+
+Code0's **Code Graph** draws the project as a map of modules, files and routes. It helped me:
+
+- see how the modules depend on each other;
+- find where each route is defined;
+- see which files a route or module depends on.
+
+### What changed after review
+
+- Adding a team member used a dropdown of users. It now takes an email address.
+- Incidents had one assignee. They now have up to 10, with a script to convert older data.
+- Login was hardened, and people can now only look up users on their own teams.
+- Bold text with stray spaces in Markdown was not displayed properly, and now is.
+
+### My experience
+
+- **Interface:** I found it a bit complex to use.
+- **Speed:** each task took too long to finish.
 
 ## Known limitations
 
