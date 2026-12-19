@@ -59,6 +59,28 @@ router.get(
   asyncHandler(incidentController.listActivity)
 );
 
+// Revisions.
+const incidentVersion = [validate({ params: v.versionParams }), loadIncident, loadMembership];
+router.get(
+  '/:id/history',
+  incident,
+  validate({ query: v.historyQuery }),
+  asyncHandler(incidentController.listHistory)
+);
+router.get('/:id/history/:version', incidentVersion, asyncHandler(incidentController.showVersion));
+router.get(
+  '/:id/diff',
+  incident,
+  validate({ query: v.diffQuery }),
+  asyncHandler(incidentController.diff)
+);
+router.post(
+  '/:id/revert/:version',
+  incidentVersion,
+  validate({ body: v.revertBody }),
+  asyncHandler(incidentController.revert)
+);
+
 router.delete('/:id', incident, asyncHandler(incidentController.remove));
 
 module.exports = router;

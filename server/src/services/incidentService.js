@@ -7,6 +7,7 @@ const Membership = require('../models/Membership');
 const Team = require('../models/Team');
 const User = require('../models/User');
 const policy = require('../policies/incidentPolicy');
+const historyService = require('./historyService');
 const { TRANSITIONS, STATUS_LABELS } = require('./incidentWorkflow');
 const { diffFields, pickVersioned } = require('../utils/diffFields');
 const escapeRegex = require('../utils/escapeRegex');
@@ -18,6 +19,17 @@ const {
 
 const PERSON_FIELDS = 'name email';
 const LONG_TEXT_FIELDS = ['description', 'rootCause', 'resolutionNotes'];
+// What a revert restores. Status and team stay as they are, so a revert can
+// never skip the approval workflow or move an incident out of its team.
+const REVERTIBLE_FIELDS = [
+  'title',
+  'description',
+  'severity',
+  'service',
+  'assignees',
+  'rootCause',
+  'resolutionNotes',
+];
 
 function populateIncident(query) {
   return query.populate([
@@ -105,8 +117,11 @@ async function writeChanges(
     ],
     { session }
   );
+  const entries = revertedFrom
+    ? [{ type: 'reverted', to: revertedFrom, note: message || undefined }]
+    : activitiesFor(changes, message);
   await ActivityLog.insertMany(
-    activitiesFor(changes, message).map((entry) => ({ ...entry, incident: updated._id, actor: user._id })),
+    entries.map((entry) => ({ ...entry, incident: updated._id, actor: user._id })),
     { session }
   );
 }
@@ -114,6 +129,46 @@ async function writeChanges(
 async function commitChanges(change) {
   await mongoose.connection.transaction((session) => writeChanges(change, session));
   return populateIncident(Incident.findById(change.incident._id));
+}
+
+// Writes a new version with the content of an earlier one. Nothing is
+// deleted: history only moves forward.
+async function revertIncident({ user, membership, incident, version, message }) {
+  if (!policy.canRevert(user, membership)) {
+    throw new ForbiddenError('Only admins, managers and team leads can revert an incident');
+  }
+  const { snapshot } = await historyService.findRevision(incident, version);
+  const patch = Object.fromEntries(REVERTIBLE_FIELDS.map((field) => [field, snapshot[field]]));
+  patch.assignees = await keepAssignable(incident, snapshot.assignees ?? []);
+
+  // A proposed or approved resolution must keep its root cause.
+  if (!patch.rootCause && !['open', 'investigating'].includes(incident.status)) {
+    delete patch.rootCause;
+    delete patch.resolutionNotes;
+  }
+
+  const changes = diffFields(incident, patch);
+  if (changes.length === 0) {
+    throw new UnprocessableError(`The incident already matches version ${version}`);
+  }
+  const set = Object.fromEntries(changes.map(({ field }) => [field, patch[field]]));
+  return commitChanges({ incident, set, changes, user, message, revertedFrom: version });
+}
+
+// Of some earlier assignees, those still on the incident or assignable today.
+async function keepAssignable(incident, userIds) {
+  const current = new Set(incident.assignees.map(String));
+  const [users, memberships] = await Promise.all([
+    User.find({ _id: { $in: userIds }, isActive: true }).select('_id'),
+    Membership.find({ team: incident.team, user: { $in: userIds } }),
+  ]);
+  const active = new Set(users.map((u) => u._id.toString()));
+  const assignable = new Set(
+    memberships
+      .filter((m) => policy.canBeAssigned(m) && active.has(m.user.toString()))
+      .map((m) => m.user.toString())
+  );
+  return userIds.filter((id) => current.has(id) || assignable.has(id));
 }
 
 // Takes someone off every incident of a team, for when they leave it or can
@@ -274,6 +329,7 @@ module.exports = {
   createIncident,
   updateIncident,
   transitionIncident,
+  revertIncident,
   deleteIncident,
   getIncident,
   listIncidents,

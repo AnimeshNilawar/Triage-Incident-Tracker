@@ -42,6 +42,7 @@ function describe(entry, nameOf) {
   const { type, field, from, to } = entry;
   if (type === 'created') return 'created the incident';
   if (type === 'commented') return 'added a comment';
+  if (type === 'reverted') return `reverted the incident to version ${to}`;
   if (type === 'assigned') return describeAssignment(entry, nameOf);
   if (type === 'status_changed') {
     return `moved status from ${STATUS_LABELS[from] ?? from} to ${STATUS_LABELS[to] ?? to}`;

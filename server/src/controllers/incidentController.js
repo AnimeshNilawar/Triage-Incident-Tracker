@@ -1,6 +1,7 @@
 const incidentService = require('../services/incidentService');
 const commentService = require('../services/commentService');
 const activityService = require('../services/activityService');
+const historyService = require('../services/historyService');
 
 async function list(req, res) {
   const result = await incidentService.listIncidents(req.user, req.query);
@@ -58,6 +59,32 @@ async function listActivity(req, res) {
   res.json({ success: true, data: result });
 }
 
+async function listHistory(req, res) {
+  const result = await historyService.listHistory(req.incident, req.query);
+  res.json({ success: true, data: result });
+}
+
+async function showVersion(req, res) {
+  const version = await historyService.getVersion(req.incident, req.params.version);
+  res.json({ success: true, data: version });
+}
+
+async function diff(req, res) {
+  const result = await historyService.diffVersions(req.incident, req.query);
+  res.json({ success: true, data: result });
+}
+
+async function revert(req, res) {
+  const incident = await incidentService.revertIncident({
+    user: req.user,
+    membership: req.membership,
+    incident: req.incident,
+    version: req.params.version,
+    message: req.body.message,
+  });
+  res.json({ success: true, data: incident });
+}
+
 async function remove(req, res) {
   await incidentService.deleteIncident(req.user, req.incident);
   res.json({ success: true, data: null });
@@ -72,5 +99,9 @@ module.exports = {
   listComments,
   addComment,
   listActivity,
+  listHistory,
+  showVersion,
+  diff,
+  revert,
   remove,
 };

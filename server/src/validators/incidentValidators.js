@@ -90,6 +90,17 @@ const feedQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+const version = z.coerce.number({ invalid_type_error: 'Must be a version number' }).int().min(1);
+const versionParams = z.object({ id: objectId, version });
+const historyQuery = z.object({
+  before: version.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+const diffQuery = z.object({ from: version, to: version });
+const revertBody = z.object({
+  message: z.string().trim().max(200, 'Message must be at most 200 characters').default(''),
+});
+
 const listIncidentsQuery = z.object({
   status: status.optional(),
   severity: severity.optional(),
@@ -111,5 +122,9 @@ module.exports = {
   emptyBody,
   commentBody,
   feedQuery,
+  versionParams,
+  historyQuery,
+  diffQuery,
+  revertBody,
   listIncidentsQuery,
 };
