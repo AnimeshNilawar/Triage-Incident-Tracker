@@ -298,6 +298,91 @@ a.btn {
 .status-resolved { background: #e8f4ec; color: #1f6b3d; }
 .status-closed { background: #eceff3; color: #4a5563; }
 
+.btn-danger {
+  background: var(--danger);
+}
+
+.btn-danger:hover {
+  background: #a32525;
+}
+
+.field-hint {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* Incident form and detail */
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+}
+
+.markdown-field .w-md-editor {
+  border-radius: var(--radius);
+}
+
+.badge-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (max-width: 800px) {
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.detail-meta dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem 1rem;
+  margin: 0 0 1rem;
+}
+
+.detail-meta dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.detail-meta dd {
+  margin: 0;
+}
+
+.assign-form label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-bottom: 0.3rem;
+}
+
+.assign-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.assign-row input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.markdown-view .wmde-markdown {
+  background: transparent;
+  font-size: 0.95rem;
+}
+
 /* Auth pages */
 .auth-page {
   min-height: 100vh;
