@@ -2,7 +2,7 @@ import { useId } from 'react';
 // The nohighlight build skips syntax highlighting for code blocks, which
 // would otherwise add over a megabyte of language grammars.
 import MDEditor from '@uiw/react-md-editor/nohighlight';
-import rehypeSanitize from 'rehype-sanitize';
+import { rehypePlugins, remarkPlugins } from '../utils/markdownPlugins';
 
 // A labelled markdown editor (toolbar, write and preview) from
 // @uiw/react-md-editor. Its preview is sanitized like MarkdownView, so
@@ -18,7 +18,7 @@ export default function MarkdownEditor({ label, value, onChange, error, height =
         onChange={(next) => onChange(next ?? '')}
         height={height}
         preview="edit"
-        previewOptions={{ rehypePlugins: [[rehypeSanitize]] }}
+        previewOptions={{ remarkPlugins, rehypePlugins }}
         textareaProps={{
           id,
           'aria-invalid': Boolean(error),

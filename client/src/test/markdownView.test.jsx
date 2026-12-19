@@ -29,6 +29,30 @@ describe('MarkdownView', () => {
     expect(window.hacked).toBeUndefined();
   });
 
+  it('turns a single line break into a line break', () => {
+    const { container } = render(<MarkdownView source={'**Summary**\nThe Checkout API is failing.'} />);
+
+    expect(screen.getByText('Summary').tagName).toBe('STRONG');
+    expect(container.querySelector('br')).not.toBeNull();
+  });
+
+  it('renders the screenshot text with the closing marker on its own line as bold', () => {
+    const { container } = render(
+      <MarkdownView
+        source={'**Incident Description: Checkout API Failure\n**\nThe Checkout API is currently experiencing issues.'}
+      />
+    );
+
+    expect(screen.getByText('Incident Description: Checkout API Failure').tagName).toBe('STRONG');
+    expect(container.textContent).not.toContain('**');
+  });
+
+  it('renders bold even with a space just inside the markers', () => {
+    render(<MarkdownView source="**Incident Description: Checkout API Failure ** The API fails." />);
+
+    expect(screen.getByText('Incident Description: Checkout API Failure').tagName).toBe('STRONG');
+  });
+
   it('shows a placeholder for empty text', () => {
     render(<MarkdownView source="   " empty="No root cause yet." />);
     expect(screen.getByText('No root cause yet.')).toBeInTheDocument();
