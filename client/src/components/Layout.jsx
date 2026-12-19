@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import Can from './Can';
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -19,6 +20,9 @@ export default function Layout() {
           <NavLink to="/incidents">Incidents</NavLink>
           {/* Everyone sees their teams; only admins, managers and leads can change them. */}
           <NavLink to="/teams">Teams</NavLink>
+          <Can action="manageUsers">
+            <NavLink to="/admin">Admin</NavLink>
+          </Can>
         </nav>
         <div className="topbar-user">
           <span>

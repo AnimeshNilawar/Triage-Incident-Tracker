@@ -4,6 +4,7 @@ import AssigneePicker from '../components/AssigneePicker';
 import { SeverityBadge, StatusBadge } from '../components/Badges';
 import { MarkdownView } from '../components/LazyMarkdown';
 import CommentsTab from '../components/CommentsTab';
+import EscalateAction from '../components/EscalateAction';
 import HistoryTab from '../components/HistoryTab';
 import TimelineTab from '../components/TimelineTab';
 import { useToast } from '../components/Toast';
@@ -162,6 +163,7 @@ export default function IncidentDetailPage() {
         </div>
         <div className="form-actions header-actions">
           <WorkflowActions context={context} onChanged={setIncident} onStale={load} />
+          <EscalateAction context={context} onChanged={setIncident} />
           {can('editIncident', context) && (
             <Link to={`/incidents/${incident._id}/edit`} className="btn btn-secondary">
               Edit
@@ -232,6 +234,14 @@ export default function IncidentDetailPage() {
             <dd>{formatDate(incident.createdAt)}</dd>
             <dt>Last updated</dt>
             <dd>{formatDate(incident.updatedAt)}</dd>
+            {incident.escalatedTo && (
+              <>
+                <dt>Escalated to</dt>
+                <dd>
+                  {incident.escalatedTo.name}, {formatDate(incident.escalatedAt)}
+                </dd>
+              </>
+            )}
             {incident.resolvedAt && (
               <>
                 <dt>Resolved</dt>

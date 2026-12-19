@@ -48,6 +48,7 @@ const rules = {
   revertIncident: leaderOnly,
   deleteIncident: ({ user }) => isAdmin(user),
   comment: ({ user, role }) => isAdmin(user) || isWorker(role),
+  escalateIncident: ({ user, role }) => isAdmin(user) || role === 'team_lead' || role === 'sde',
 };
 
 export function can(action, context) {

@@ -10,6 +10,7 @@ import IncidentsPage from './pages/IncidentsPage';
 import IncidentFormPage from './pages/IncidentFormPage';
 import IncidentDetailPage from './pages/IncidentDetailPage';
 import TeamDetailPage from './pages/TeamDetailPage';
+import AdminPage from './pages/AdminPage';
 
 export default function App() {
   return (
@@ -31,6 +32,7 @@ export default function App() {
         <Route path="/incidents/:id/edit" element={<IncidentFormPage />} />
         <Route path="/teams" element={<TeamsPage />} />
         <Route path="/teams/:id" element={<TeamDetailPage />} />
+        <Route path="/admin" element={<AdminPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

@@ -15,6 +15,7 @@ vi.mock('../api/incidents', () => ({
   updateIncident: vi.fn(),
   deleteIncident: vi.fn(),
   transitionIncident: vi.fn(),
+  escalateIncident: vi.fn(),
   listComments: vi.fn(),
   addComment: vi.fn(),
   listActivity: vi.fn(),
@@ -125,6 +126,44 @@ describe('workflow actions', () => {
     expect(await dialog.findByText('Changed by someone else')).toBeInTheDocument();
     expect(dialog.getByLabelText('Reason')).toHaveValue('Check the replica');
     await waitFor(() => expect(incidentsApi.getIncident).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('escalation', () => {
+  const meera = { _id: 'u5', name: 'Meera', email: 'meera@example.com', isActive: true };
+
+  it('escalates a critical incident to a manager of the team', async () => {
+    incidentsApi.escalateIncident.mockResolvedValue({ ...base, severity: 'critical', escalatedTo: meera });
+    await openAs('sde', { severity: 'critical' });
+    teamsApi.getTeam.mockResolvedValue({
+      team: platform,
+      members: [
+        { _id: 'm1', role: 'sde', user: someone },
+        { _id: 'm5', role: 'manager', user: meera },
+      ],
+    });
+    await userEvent.click(button('Escalate'));
+
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getAllByRole('option').map((o) => o.textContent)).toEqual(['Meera (meera@example.com)']);
+    await userEvent.type(dialog.getByLabelText('Reason (optional)'), 'Need help');
+    await userEvent.click(dialog.getByRole('button', { name: 'Escalate incident' }));
+    expect(incidentsApi.escalateIncident).toHaveBeenCalledWith('inc-1', {
+      managerEmail: 'meera@example.com',
+      reason: 'Need help',
+    });
+    expect(await screen.findByText('Escalated to')).toBeInTheDocument();
+  });
+
+  it('says so when the team has no manager, and is hidden for lower severities', async () => {
+    await openAs('sde', { severity: 'critical' });
+    await userEvent.click(button('Escalate'));
+    expect(await screen.findByText('This team has no manager to escalate to')).toBeInTheDocument();
+  });
+
+  it('is not offered below critical', async () => {
+    await openAs('sde');
+    expect(button('Escalate')).not.toBeInTheDocument();
   });
 });
 

@@ -30,6 +30,11 @@ export async function transitionIncident(id, action, body = {}) {
   return data.data;
 }
 
+export async function escalateIncident(id, { managerEmail, reason }) {
+  const { data } = await api.post(`/incidents/${id}/escalate`, { managerEmail, reason });
+  return data.data;
+}
+
 // Comments and activity come newest first as { items, nextCursor }; pass the
 // cursor back as `before` for the next page.
 export async function listComments(id, params = {}) {
