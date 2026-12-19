@@ -33,6 +33,7 @@ const activityLogSchema = new mongoose.Schema(
 
 activityLogSchema.index({ incident: 1, _id: -1 });
 activityLogSchema.index({ team: 1, createdAt: -1 });
+activityLogSchema.index({ createdAt: -1 });
 
 const ActivityLog = mongoose.model('ActivityLog', activityLogSchema);
 ActivityLog.ACTIVITY_TYPES = ACTIVITY_TYPES;

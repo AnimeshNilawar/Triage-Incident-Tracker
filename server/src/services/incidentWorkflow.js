@@ -44,6 +44,9 @@ const TRANSITIONS = {
   },
 };
 
+// Still needs work, for dashboards and escalation.
+const UNRESOLVED_STATUSES = ['open', 'investigating', 'resolution_proposed'];
+
 const STATUS_LABELS = {
   open: 'Open',
   investigating: 'Investigating',
@@ -52,4 +55,4 @@ const STATUS_LABELS = {
   closed: 'Closed',
 };
 
-module.exports = { TRANSITIONS, STATUS_LABELS };
+module.exports = { TRANSITIONS, UNRESOLVED_STATUSES, STATUS_LABELS };
