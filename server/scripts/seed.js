@@ -20,6 +20,7 @@ const User = require('../src/models/User');
 const commentService = require('../src/services/commentService');
 const incidentService = require('../src/services/incidentService');
 const teamService = require('../src/services/teamService');
+const userService = require('../src/services/userService');
 
 const DEMO_PASSWORD = 'triage-demo';
 const HOUR_MS = 60 * 60 * 1000;
@@ -32,6 +33,8 @@ const PEOPLE = {
   sde: 'Rahul Sde',
   sde2: 'Neha Sde',
   viewer: 'Vikram Viewer',
+  newcomer: 'Nisha Newcomer', // on no team, so she can be added to one
+  inactive: 'Dev Deactivated', // can't log in until an admin reactivates him
 };
 const emailOf = (key) => `${key}@triage.demo`;
 
@@ -97,6 +100,17 @@ const INCIDENTS = [
     [[4, 'lead', 'edit', { title: 'Alert emails are sent twice', message: 'Clearer title' }]],
   ],
   [
+    160, 'Platform', 'sde2',
+    { title: 'Nightly backup skipped a run', severity: 'medium', service: 'backups' },
+    [
+      [1, 'lead', 'edit', { assigneeEmails: [emailOf('sde')] }],
+      [2, 'sde', 'investigate'],
+      [8, 'sde', 'propose', { rootCause: 'The job’s credentials had expired.' }],
+      [9, 'lead', 'approve'],
+      [60, 'lead', 'reopen', { reason: 'It skipped again last night.' }],
+    ],
+  ],
+  [
     120, 'Payments', 'sde2',
     { title: 'Card declines spike for one bank', severity: 'high', service: 'card-gateway' },
     [
@@ -119,6 +133,20 @@ const INCIDENTS = [
     30, 'Platform', 'lead',
     { title: 'Search index out of date', severity: 'medium', service: 'search' },
     [[1, 'lead', 'edit', { assigneeEmails: [emailOf('sde2')] }]],
+  ],
+  // Critical and not yet escalated, with several edits to compare and revert.
+  [
+    14, 'Platform', 'sde',
+    { title: 'Some users can’t log in', severity: 'high', service: 'auth' },
+    [
+      [1, 'lead', 'edit', { assigneeEmails: [emailOf('sde')], message: 'Rahul knows this service' }],
+      [2, 'sde', 'investigate'],
+      [3, 'sde', 'edit', {
+        description: '## Impact\nAbout **one in five logins** fails.\n\n## What we know\n- Started after the 14:00 deploy\n- Only affects accounts with SSO',
+        message: 'Wider than we thought',
+      }],
+      [5, 'lead', 'edit', { title: 'SSO users can’t log in', severity: 'critical', message: 'Password logins are fine, but SSO is down' }],
+    ],
   ],
   [5, 'Payments', 'lead2', { title: 'Checkout button unresponsive on Safari', severity: 'medium', service: 'checkout-web' }, []],
 ];
@@ -179,6 +207,8 @@ async function seed(now = Date.now()) {
       globalRole: key === 'admin' ? 'admin' : 'member',
     });
   }
+
+  await userService.changeStatus(people.admin, people.inactive._id, false);
 
   const teams = {};
   for (const { name, description, lead, members } of TEAMS) {

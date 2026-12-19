@@ -31,10 +31,10 @@ describe('GET /api/dashboard on the seeded data', () => {
   it('gives an admin platform totals and activity', async () => {
     const { role, widgets } = (await dashboard(await login('admin'))).body.data;
     expect(role).toBe('admin');
-    expect(widgets.totals).toEqual({ incidents: 8, unresolved: 5, teams: 2, users: 7 });
+    expect(widgets.totals).toEqual({ incidents: 10, unresolved: 7, teams: 2, users: 8 });
     expect(widgets.incidentsByTeam.map((r) => [r.team.name, r.count])).toEqual([
       ['Payments', 3],
-      ['Platform', 5],
+      ['Platform', 7],
     ]);
     expect(widgets.roleChanges[0].text).toBe('Asha Admin added Neha Sde to Payments as SDE');
     expect(widgets.recentActivity).toHaveLength(10);
@@ -48,14 +48,14 @@ describe('GET /api/dashboard on the seeded data', () => {
     const manager = await login('manager');
     const all = (await dashboard(manager, 'managed')).body.data;
     expect(all.role).toBe('manager');
-    expect(counts(all.widgets.openBySeverity)).toEqual({ low: 1, medium: 2, high: 1, critical: 1 });
+    expect(counts(all.widgets.openBySeverity)).toEqual({ low: 1, medium: 3, high: 1, critical: 2 });
     expect(all.widgets.meanTimeToResolve.map((r) => [r.team.name, r.hours, r.resolved])).toEqual([
       ['Payments', 32, 1],
       ['Platform', 26, 2],
     ]);
     expect(titles(all.widgets.escalations)).toEqual(['Card declines spike for one bank']);
     expect(all.widgets.trend).toHaveLength(30);
-    expect(all.widgets.trend.reduce((sum, d) => sum + d.count, 0)).toBe(8);
+    expect(all.widgets.trend.reduce((sum, d) => sum + d.count, 0)).toBe(10);
 
     const payments = (await dashboard(manager, await teamId(manager, 'Payments'))).body.data;
     expect(counts(payments.widgets.openBySeverity)).toEqual({ low: 0, medium: 1, high: 0, critical: 1 });
@@ -66,18 +66,20 @@ describe('GET /api/dashboard on the seeded data', () => {
     const lead = await login('lead');
     const { role, widgets } = (await dashboard(lead, await teamId(lead, 'Platform'))).body.data;
     expect(role).toBe('team_lead');
-    expect(counts(widgets.openByStatus)).toEqual({ open: 2, investigating: 0, resolution_proposed: 1 });
+    expect(counts(widgets.openByStatus)).toEqual({ open: 3, investigating: 1, resolution_proposed: 1 });
     expect(Object.fromEntries(widgets.workload.map((w) => [w.user.name, w.count]))).toEqual({
       'Neha Sde': 1,
-      'Rahul Sde': 1,
+      'Rahul Sde': 3,
       'Meera Manager': 0,
       'Priya Lead': 0,
     });
     expect(titles(widgets.pendingApprovals)).toEqual(['API latency above 2s at peak']);
     expect(titles(widgets.oldestUnresolved)).toEqual([
       'Alert emails are sent twice',
+      'Nightly backup skipped a run',
       'API latency above 2s at peak',
       'Search index out of date',
+      'SSO users can’t log in',
     ]);
   });
 
@@ -93,7 +95,11 @@ describe('GET /api/dashboard on the seeded data', () => {
   it('gives an SDE their own queue and proposals', async () => {
     const { role, widgets } = (await dashboard(await login('sde'))).body.data;
     expect(role).toBe('sde');
-    expect(titles(widgets.assigned)).toEqual(['API latency above 2s at peak']);
+    expect(titles(widgets.assigned)).toEqual([
+      'Nightly backup skipped a run',
+      'API latency above 2s at peak',
+      'SSO users can’t log in',
+    ]);
     expect(titles(widgets.proposals)).toEqual(['API latency above 2s at peak']);
     expect(titles(widgets.recentlyResolved)).toEqual(['Database failover took 12 minutes']);
   });
@@ -102,8 +108,8 @@ describe('GET /api/dashboard on the seeded data', () => {
     const { role, widgets } = (await dashboard(await login('viewer'))).body.data;
     expect(role).toBe('viewer');
     expect(counts(widgets.byStatus)).toEqual({
-      open: 2,
-      investigating: 0,
+      open: 3,
+      investigating: 1,
       resolution_proposed: 1,
       resolved: 1,
       closed: 1,
@@ -133,7 +139,7 @@ describe('GET /api/dashboard on the seeded data', () => {
       expect(revisions.at(-1).snapshot.status).toBe(incident.status);
     }
     await expect(seed()).rejects.toThrow(/already exist/);
-    expect(await Incident.countDocuments()).toBe(8);
+    expect(await Incident.countDocuments()).toBe(10);
   });
 });
 
