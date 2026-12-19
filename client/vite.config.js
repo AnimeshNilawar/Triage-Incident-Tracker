@@ -13,5 +13,12 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/test/setup.js',
+    // The markdown packages import their own CSS; let Vite process them
+    // instead of loading them as plain Node modules.
+    server: {
+      deps: {
+        inline: [/@uiw\//],
+      },
+    },
   },
 });

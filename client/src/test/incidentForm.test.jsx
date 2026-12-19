@@ -36,7 +36,11 @@ function openNewFormAs(role) {
     memberships: [{ team: platform, role }],
   });
   teamsApi.listTeams.mockResolvedValue([{ ...platform, myRole: role, memberCount: 3 }]);
-  renderWithProviders(<IncidentFormPage />, { path: '/incidents/new' });
+  renderWithProviders(<IncidentFormPage />, {
+    path: '/incidents/new',
+    signedIn: true,
+    extraRoutes: { '/incidents/inc-1': 'Incident page' },
+  });
 }
 
 beforeEach(() => {
@@ -73,6 +77,7 @@ describe('IncidentFormPage', () => {
       severity: 'high',
       team: 'team-platform',
     });
+    expect(await screen.findByText('Incident page')).toBeInTheDocument();
   });
 
   it('only offers the assignee field to roles that can assign', async () => {
