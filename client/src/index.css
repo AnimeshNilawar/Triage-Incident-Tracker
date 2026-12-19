@@ -250,6 +250,54 @@ select {
   border-bottom: none;
 }
 
+a.btn {
+  display: inline-block;
+  text-decoration: none;
+}
+
+/* Incident list */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.filters input {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  min-width: 180px;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.severity-low { background: #e8f4ec; color: #1f6b3d; }
+.severity-medium { background: #fff4d6; color: #8a5a00; }
+.severity-high { background: #ffe5d0; color: #a6420e; }
+.severity-critical { background: #fde0e0; color: #b01e1e; }
+
+.status-open { background: #e7ecfd; color: #2449c4; }
+.status-investigating { background: #f1e8fd; color: #6a2fc2; }
+.status-resolution_proposed { background: #fff4d6; color: #8a5a00; }
+.status-resolved { background: #e8f4ec; color: #1f6b3d; }
+.status-closed { background: #eceff3; color: #4a5563; }
+
 /* Auth pages */
 .auth-page {
   min-height: 100vh;

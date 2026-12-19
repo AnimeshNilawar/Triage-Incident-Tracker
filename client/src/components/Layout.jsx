@@ -16,6 +16,7 @@ export default function Layout() {
         <span className="brand">Triage</span>
         <nav className="nav-links">
           <NavLink to="/dashboard">Dashboard</NavLink>
+          <NavLink to="/incidents">Incidents</NavLink>
           {/* Everyone sees their teams; only admins, managers and leads can change them. */}
           <NavLink to="/teams">Teams</NavLink>
         </nav>

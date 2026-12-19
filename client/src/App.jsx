@@ -6,6 +6,7 @@ import RegisterPage from './pages/RegisterPage';
 import DashboardPage from './pages/DashboardPage';
 import NotFoundPage from './pages/NotFoundPage';
 import TeamsPage from './pages/TeamsPage';
+import IncidentsPage from './pages/IncidentsPage';
 import TeamDetailPage from './pages/TeamDetailPage';
 
 export default function App() {
@@ -22,6 +23,7 @@ export default function App() {
       >
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/incidents" element={<IncidentsPage />} />
         <Route path="/teams" element={<TeamsPage />} />
         <Route path="/teams/:id" element={<TeamDetailPage />} />
         <Route path="*" element={<NotFoundPage />} />
