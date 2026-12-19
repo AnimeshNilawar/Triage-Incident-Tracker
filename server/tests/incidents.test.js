@@ -162,6 +162,12 @@ describe('incidents', () => {
     });
 
     it('filters by status, severity, service and team', async () => {
+      await Incident.updateOne({ title: 'Slow dashboard' }, { status: 'resolved' });
+      expect((await list(lead, '?status=unresolved')).body.data.items.map((i) => i.title).sort()).toEqual([
+        'Card declines',
+        'Database failover',
+        'Login errors',
+      ]);
       expect((await list(lead, '?status=investigating')).body.data.items.map((i) => i.title)).toEqual([
         'Database failover',
       ]);

@@ -360,7 +360,7 @@ async function listIncidents(user, { status, severity, service, team, assignee, 
   const filter = {
     team: { $in: team ? teamIds.filter((id) => id.equals(team)) : teamIds },
   };
-  if (status) filter.status = status;
+  if (status) filter.status = status === 'unresolved' ? { $in: UNRESOLVED_STATUSES } : status;
   if (severity) filter.severity = severity;
   if (service) filter.service = new RegExp(escapeRegex(service), 'i');
   if (q) filter.title = new RegExp(escapeRegex(q), 'i');

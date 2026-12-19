@@ -111,7 +111,8 @@ const revertBody = z.object({
 });
 
 const listIncidentsQuery = z.object({
-  status: status.optional(),
+  // 'unresolved' stands for every status that still needs work.
+  status: oneOf([...Incident.STATUSES, 'unresolved'], 'Status').optional(),
   severity: severity.optional(),
   service: z.string().trim().max(60).optional(),
   team: objectId.optional(),
