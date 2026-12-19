@@ -1,14 +1,17 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from './renderWithProviders';
 import DashboardPage from '../pages/DashboardPage';
-import { formatDuration } from '../components/DashboardWidgets';
+import { formatDuration, overallMean } from '../components/DashboardWidgets';
+import { timeAgo } from '../utils/incidentLabels';
 import * as authApi from '../api/auth';
 import * as dashboardApi from '../api/dashboard';
+import * as incidentsApi from '../api/incidents';
 
 vi.mock('../api/auth', () => ({ login: vi.fn(), register: vi.fn(), fetchMe: vi.fn() }));
 vi.mock('../api/dashboard', () => ({ getDashboard: vi.fn() }));
+vi.mock('../api/incidents', () => ({ transitionIncident: vi.fn() }));
 // Charts need a real layout; here their data is enough.
 vi.mock('../components/LazyCharts', () => ({
   CountBars: ({ data }) => <p>{data.map((d) => `${d.label}: ${d.count}`).join(', ')}</p>,
@@ -63,7 +66,7 @@ describe('DashboardPage', () => {
     ]);
 
     expect(await screen.findByText('High: 2')).toBeInTheDocument();
-    expect(screen.getByText('26 h')).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: '26 h' })).toBeInTheDocument();
     expect(screen.getByText('No open escalations.')).toBeInTheDocument();
     expect(optionTexts()).toEqual(['Platform (Manager)', 'Payments (SDE)']);
 
@@ -99,6 +102,45 @@ describe('DashboardPage', () => {
     expect(dashboardApi.getDashboard).toHaveBeenCalledWith(undefined);
   });
 
+  it('opens the matching incidents from a number', async () => {
+    dashboardApi.getDashboard.mockResolvedValue(manager);
+    openAs([{ team: platform, role: 'manager' }]);
+    expect(await screen.findByRole('link', { name: '2 unresolved' })).toHaveAttribute(
+      'href',
+      '/incidents?team=t1&status=unresolved'
+    );
+  });
+
+  it('does not link a number when the list would show other teams too', async () => {
+    dashboardApi.getDashboard.mockResolvedValue(manager);
+    openAs([
+      { team: platform, role: 'manager' },
+      { team: payments, role: 'manager' },
+      { team: { _id: 't3', name: 'Search' }, role: 'sde' },
+    ]);
+    await screen.findByText('High: 2');
+    expect(screen.queryByRole('link', { name: /unresolved/ })).not.toBeInTheDocument();
+  });
+
+  it('lets a Team Lead approve from the dashboard, then refreshes it', async () => {
+    const proposed = { ...incident('API latency'), status: 'resolution_proposed', rootCause: 'A **slow** query.' };
+    const lead = (pendingApprovals) => ({
+      role: 'team_lead',
+      widgets: { workload: [], openByStatus: [], pendingApprovals, oldestUnresolved: [] },
+    });
+    dashboardApi.getDashboard.mockResolvedValueOnce(lead([proposed])).mockResolvedValueOnce(lead([]));
+    incidentsApi.transitionIncident.mockResolvedValue({ ...proposed, status: 'resolved' });
+    openAs([{ team: platform, role: 'team_lead' }]);
+
+    const row = (await screen.findByRole('link', { name: 'API latency' })).closest('li');
+    expect(row).toHaveTextContent('Root cause: A slow query.');
+    expect(within(row).getByRole('button', { name: 'Reject' })).toBeInTheDocument();
+    await userEvent.click(within(row).getByRole('button', { name: 'Approve resolution' }));
+
+    expect(incidentsApi.transitionIncident).toHaveBeenCalledWith('API latency', 'approve-resolution', undefined);
+    await waitFor(() => expect(screen.getByText(/^Nothing to approve\./)).toBeInTheDocument());
+  });
+
   it('tells someone without a team what to do, and does not ask the API', async () => {
     openAs([]);
     expect(await screen.findByText(/not on any team yet/)).toBeInTheDocument();
@@ -107,5 +149,17 @@ describe('DashboardPage', () => {
 
   it('shows durations in a readable unit', () => {
     expect([1.5, 26, 84].map(formatDuration)).toEqual(['90 min', '26 h', '3.5 days']);
+  });
+
+  it('weighs the average time to resolve by incidents, not teams', () => {
+    expect(overallMean([{ hours: 10, resolved: 3 }, { hours: 50, resolved: 1 }, { hours: null, resolved: 0 }])).toBe(20);
+    expect(overallMean([{ hours: null, resolved: 0 }])).toBeNull();
+  });
+
+  it('shows how long ago something happened', () => {
+    const now = Date.parse('2026-12-20T12:00:00Z');
+    const ago = (minutes) => timeAgo(new Date(now - minutes * 60000).toISOString(), now);
+    expect([0.5, 5, 130, 1500, 4400].map(ago)).toEqual(['just now', '5 min ago', '2h ago', '1 day ago', '3 days ago']);
+    expect(ago(60 * 24 * 45)).toMatch(/2026/);
   });
 });
