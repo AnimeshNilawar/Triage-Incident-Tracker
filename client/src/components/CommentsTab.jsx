@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
 import { addComment, listComments } from '../api/incidents';
 import useFeed from '../hooks/useFeed';
-import { formatDate } from '../utils/incidentLabels';
+import Avatar from './Avatar';
 import Feed from './Feed';
 import TextAreaField from './TextAreaField';
+import TimeAgo from './TimeAgo';
 
 const MAX_LENGTH = 2000;
 
@@ -32,8 +33,7 @@ export default function CommentsTab({ incidentId, canComment }) {
   };
 
   return (
-    <div className="card">
-      <h2>Comments</h2>
+    <>
       {canComment && (
         <form className="comment-form" onSubmit={handleSubmit} noValidate>
           <TextAreaField
@@ -55,15 +55,18 @@ export default function CommentsTab({ incidentId, canComment }) {
         feed={feed}
         empty="No comments yet."
         renderItem={(comment) => (
-          <li key={comment._id}>
+          <li key={comment._id} className="comment">
+            <Avatar name={comment.author?.name} />
             <div>
               <strong>{comment.author?.name ?? 'A deleted user'}</strong>{' '}
-              <span className="muted">{formatDate(comment.createdAt)}</span>
+              <span className="muted">
+                <TimeAgo date={comment.createdAt} />
+              </span>
+              <p className="plain-text">{comment.body}</p>
             </div>
-            <p className="plain-text">{comment.body}</p>
           </li>
         )}
       />
-    </div>
+    </>
   );
 }

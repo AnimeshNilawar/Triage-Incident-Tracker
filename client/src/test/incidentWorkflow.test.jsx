@@ -85,6 +85,15 @@ describe('workflow actions', () => {
     expect(button('Start investigating')).not.toBeInTheDocument();
   });
 
+  it('shows the current step and who has to act', async () => {
+    await openAs('viewer', { assignees: [me, someone] });
+    const steps = within(screen.getByRole('list', { name: 'Progress' })).getAllByRole('listitem');
+    expect(steps).toHaveLength(5);
+    expect(steps[0]).toHaveAttribute('aria-current', 'step');
+    expect(steps[1]).not.toHaveAttribute('aria-current');
+    expect(screen.getByText('Waiting for you and Rahul to start investigating.')).toBeInTheDocument();
+  });
+
   it('lets an assigned SDE start investigating', async () => {
     incidentsApi.transitionIncident.mockResolvedValue({ ...base, assignees: [me], status: 'investigating' });
     await openAs('sde', { assignees: [me] });
@@ -188,7 +197,8 @@ describe('comments and timeline tabs', () => {
     await screen.findByText('Third');
     expect(incidentsApi.addComment).toHaveBeenCalledWith('inc-1', 'Third');
     expect(screen.getByLabelText('Add a comment')).toHaveValue('');
-    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Third');
+    const newest = screen.getAllByRole('listitem').find((item) => item.className === 'comment');
+    expect(newest).toHaveTextContent('Third');
   });
 
   it('shows a Viewer the comments without the form', async () => {
@@ -200,13 +210,25 @@ describe('comments and timeline tabs', () => {
 
   it('shows the timeline and reloads it after a status move', async () => {
     incidentsApi.listActivity.mockResolvedValue({
-      items: [{ _id: 'a1', text: 'Priya moved status from Resolution proposed to Investigating', note: 'Check the replica' }],
+      items: [
+        {
+          _id: 'a1',
+          type: 'status_changed',
+          actor: me,
+          text: 'Priya moved status from Resolution proposed to Investigating',
+          note: 'Check the replica',
+          createdAt: new Date().toISOString(),
+        },
+        { _id: 'a0', type: 'created', actor: me, text: 'Priya created the incident', createdAt: '2026-01-05T10:00:00Z' },
+      ],
       nextCursor: null,
     });
     incidentsApi.transitionIncident.mockResolvedValue({ ...base, status: 'investigating', currentVersion: 2 });
     await openAs('team_lead', {}, '?tab=timeline');
     expect(await screen.findByText(/moved status from Resolution proposed/)).toBeInTheDocument();
     expect(screen.getByText('Check the replica')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /2026/ })).toBeInTheDocument();
 
     await userEvent.click(button('Start investigating'));
     await waitFor(() => expect(incidentsApi.listActivity).toHaveBeenCalledTimes(2));

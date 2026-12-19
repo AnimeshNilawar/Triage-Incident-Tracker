@@ -63,3 +63,26 @@ export const availableActions = (context) =>
   ACTIONS.filter(
     (action) => action.from.includes(context.incident.status) && can(action.permission, context)
   );
+
+// "you", "Neha and Sana", "4 people"
+function nameAssignees(assignees, user) {
+  if (assignees.length > 2) return `${assignees.length} people`;
+  return assignees.map((a) => (a._id === user?._id ? 'you' : a.name)).join(' and ');
+}
+
+// One sentence on where the incident stands and who has to act.
+export function describeNextStep({ user, incident }) {
+  const who = nameAssignees(incident.assignees, user);
+  switch (incident.status) {
+    case 'open':
+      return who ? `Waiting for ${who} to start investigating.` : 'Nobody is assigned yet.';
+    case 'investigating':
+      return who ? `Being investigated by ${who}.` : 'Being investigated, but nobody is assigned.';
+    case 'resolution_proposed':
+      return 'A team lead or manager needs to approve the proposed resolution.';
+    case 'resolved':
+      return 'Fixed. A team lead or manager can close it.';
+    default:
+      return 'Closed. Nothing left to do.';
+  }
+}
