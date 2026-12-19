@@ -26,11 +26,12 @@ async function loadTeamFor(user, teamId, session = null) {
   return { team, membership };
 }
 
-async function findActiveUser(userId, field, session = null) {
-  const user = await User.findById(userId).session(session);
+// People are picked by their exact (already lower-cased) email address.
+async function findActiveUserByEmail(email, field, session = null) {
+  const user = await User.findOne({ email }).session(session);
   if (!user || !user.isActive) {
-    throw new UnprocessableError('User must be an active account', [
-      { field, message: 'Choose an active user' },
+    throw new UnprocessableError('No active account uses this email', [
+      { field, message: 'No active account uses this email' },
     ]);
   }
   return user;
@@ -97,11 +98,11 @@ async function getTeam(user, teamId) {
 }
 
 // A new team starts with one Team Lead, so it never exists without one.
-async function createTeam(user, { name, description, teamLead }) {
+async function createTeam(user, { name, description, teamLeadEmail }) {
   if (!policy.canCreateTeam(user)) {
     throw new ForbiddenError('Only admins can create teams');
   }
-  const lead = await findActiveUser(teamLead, 'teamLead');
+  const lead = await findActiveUserByEmail(teamLeadEmail, 'teamLeadEmail');
   if (await Team.exists({ name }).collation(Team.CASE_INSENSITIVE)) {
     throw new ConflictError('A team with this name already exists', [
       { field: 'name', message: 'A team with this name already exists' },
@@ -123,15 +124,16 @@ async function createTeam(user, { name, description, teamLead }) {
   return team;
 }
 
-async function addMember(user, teamId, { userId, role }) {
+async function addMember(user, teamId, { email, role }) {
   const membership = await changeMembers(user, teamId, async ({ team, session }) => {
     if (!policy.canAssignRoles(user, role)) {
       throw new ForbiddenError(MANAGER_ROLE_MESSAGE);
     }
-    await findActiveUser(userId, 'userId', session);
+    const member = await findActiveUserByEmail(email, 'email', session);
+    const userId = member._id;
     if (await Membership.exists({ team: team._id, user: userId }).session(session)) {
       throw new ConflictError('This user is already a member of the team', [
-        { field: 'userId', message: 'Already a member of this team' },
+        { field: 'email', message: 'Already a member of this team' },
       ]);
     }
     const [created] = await Membership.create(

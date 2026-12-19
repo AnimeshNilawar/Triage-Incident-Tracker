@@ -2,12 +2,8 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export default function Layout() {
-  const { user, memberships, logout } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
-
-  // The Teams page is for admins and for the managers and leads who run a team.
-  const showTeams =
-    user.globalRole === 'admin' || memberships.some((m) => ['manager', 'team_lead'].includes(m.role));
 
   const handleLogout = () => {
     logout();
@@ -20,7 +16,8 @@ export default function Layout() {
         <span className="brand">Triage</span>
         <nav className="nav-links">
           <NavLink to="/dashboard">Dashboard</NavLink>
-          {showTeams && <NavLink to="/teams">Teams</NavLink>}
+          {/* Everyone sees their teams; only admins, managers and leads can change them. */}
+          <NavLink to="/teams">Teams</NavLink>
         </nav>
         <div className="topbar-user">
           <span>

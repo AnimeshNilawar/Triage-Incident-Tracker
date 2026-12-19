@@ -1,5 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ApiError } from '../api/client';
 import { renderWithProviders } from './renderWithProviders';
 import TeamDetailPage from '../pages/TeamDetailPage';
 import * as authApi from '../api/auth';
@@ -46,6 +48,26 @@ describe('TeamDetailPage', () => {
 
     const roleOptions = within(screen.getByLabelText('Role for Rahul')).getByRole('option', { name: 'Manager' });
     expect(roleOptions).toBeDisabled();
+  });
+
+  it('adds a member by email and shows a missing account under the field', async () => {
+    teamsApi.addMember.mockRejectedValueOnce(
+      new ApiError(422, 'No active account uses this email', [
+        { field: 'email', message: 'No active account uses this email' },
+      ])
+    );
+    openTeamAs({ myRole: 'team_lead' });
+
+    const emailInput = await screen.findByLabelText('Add a member by email');
+    await userEvent.type(emailInput, 'nobody@example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Add member' }));
+
+    expect(teamsApi.addMember).toHaveBeenCalledWith('team-platform', {
+      email: 'nobody@example.com',
+      role: 'sde',
+    });
+    expect(await screen.findByText('No active account uses this email')).toBeInTheDocument();
+    expect(emailInput).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('shows an SDE the member list read-only', async () => {

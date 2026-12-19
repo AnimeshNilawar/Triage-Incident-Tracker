@@ -36,7 +36,7 @@ describe('teams', () => {
       const res = await request(app)
         .post('/api/teams')
         .set(auth(admin.token))
-        .send({ name: 'Payments', description: 'Card flows', teamLead: lead.user._id.toString() });
+        .send({ name: 'Payments', description: 'Card flows', teamLeadEmail: lead.user.email.toUpperCase() });
 
       expect(res.status).toBe(201);
       expect(res.body.data).toMatchObject({ name: 'Payments', description: 'Card flows' });
@@ -52,7 +52,7 @@ describe('teams', () => {
       const res = await request(app)
         .post('/api/teams')
         .set(auth(manager.token))
-        .send({ name: 'Payments', teamLead: lead.user._id.toString() });
+        .send({ name: 'Payments', teamLeadEmail: lead.user.email });
       expect(res.status).toBe(403);
     });
 
@@ -60,28 +60,32 @@ describe('teams', () => {
       const res = await request(app)
         .post('/api/teams')
         .set(auth(admin.token))
-        .send({ name: 'platform', teamLead: lead.user._id.toString() });
+        .send({ name: 'platform', teamLeadEmail: lead.user.email });
       expect(res.status).toBe(409);
       expect(res.body.errors[0].field).toBe('name');
     });
 
-    it('requires an active user as Team Lead', async () => {
+    it('requires the Team Lead email to belong to an active account', async () => {
       const inactive = await createUser({ isActive: false });
-      const res = await request(app)
-        .post('/api/teams')
-        .set(auth(admin.token))
-        .send({ name: 'Payments', teamLead: inactive.user._id.toString() });
-      expect(res.status).toBe(422);
-      expect(res.body.errors[0].field).toBe('teamLead');
+      for (const teamLeadEmail of [inactive.user.email, 'nobody@example.com']) {
+        const res = await request(app)
+          .post('/api/teams')
+          .set(auth(admin.token))
+          .send({ name: 'Payments', teamLeadEmail });
+        expect(res.status).toBe(422);
+        expect(res.body.errors).toEqual([
+          { field: 'teamLeadEmail', message: 'No active account uses this email' },
+        ]);
+      }
     });
 
     it('validates the body', async () => {
       const res = await request(app)
         .post('/api/teams')
         .set(auth(admin.token))
-        .send({ name: 'P', teamLead: 'nope' });
+        .send({ name: 'P', teamLeadEmail: 'nope' });
       expect(res.status).toBe(400);
-      expect(res.body.errors.map((e) => e.field).sort()).toEqual(['name', 'teamLead']);
+      expect(res.body.errors.map((e) => e.field).sort()).toEqual(['name', 'teamLeadEmail']);
     });
   });
 
@@ -127,7 +131,7 @@ describe('teams', () => {
       request(app)
         .post(`/api/teams/${platform._id}/members`)
         .set(auth(actor.token))
-        .send({ userId: user.user._id.toString(), role });
+        .send({ email: user.user.email, role });
 
     it('lets the Team Lead add a member and logs it', async () => {
       const res = await add(lead, outsider, 'sde');
@@ -156,6 +160,37 @@ describe('teams', () => {
     it('rejects someone who is already a member', async () => {
       const res = await add(lead, sde, 'viewer');
       expect(res.status).toBe(409);
+      expect(res.body.errors[0].field).toBe('email');
+    });
+
+    it('finds the user by email regardless of case', async () => {
+      const res = await request(app)
+        .post(`/api/teams/${platform._id}/members`)
+        .set(auth(lead.token))
+        .send({ email: `  ${outsider.user.email.toUpperCase()} `, role: 'sde' });
+      expect(res.status).toBe(201);
+      expect(await roleOf(platform, outsider.user)).toBe('sde');
+    });
+
+    it('rejects an email with no active account', async () => {
+      const inactive = await createUser({ isActive: false });
+      for (const email of ['nobody@example.com', inactive.user.email]) {
+        const res = await request(app)
+          .post(`/api/teams/${platform._id}/members`)
+          .set(auth(lead.token))
+          .send({ email, role: 'sde' });
+        expect(res.status).toBe(422);
+        expect(res.body.errors).toEqual([{ field: 'email', message: 'No active account uses this email' }]);
+      }
+    });
+
+    it('rejects a malformed email', async () => {
+      const res = await request(app)
+        .post(`/api/teams/${platform._id}/members`)
+        .set(auth(lead.token))
+        .send({ email: 'not-an-email', role: 'sde' });
+      expect(res.status).toBe(400);
+      expect(res.body.errors[0].field).toBe('email');
     });
 
     it('rejects an unknown role', async () => {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useCan } from '../components/Can';
-import UserSelect from '../components/UserSelect';
+import FormField from '../components/FormField';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
 import { addMember, changeMemberRole, getTeam, removeMember } from '../api/teams';
@@ -20,24 +20,24 @@ function RoleSelect({ value, onChange, canAssignManager, label, disabled }) {
   );
 }
 
-function AddMemberForm({ teamId, memberIds, canAssignManager, onAdded }) {
+function AddMemberForm({ teamId, canAssignManager, onAdded }) {
   const toast = useToast();
-  const [userId, setUserId] = useState('');
+  const [email, setEmail] = useState('');
   const [role, setRole] = useState('sde');
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (!userId) {
-      setErrors({ userId: 'Choose a person to add' });
+    if (!email.trim()) {
+      setErrors({ email: 'Enter the email of the person to add' });
       return;
     }
     setSaving(true);
     try {
-      const member = await addMember(teamId, { userId, role });
+      const member = await addMember(teamId, { email: email.trim(), role });
       toast.success(`${member.user.name} added as ${ROLE_LABELS[role]}`);
-      setUserId('');
+      setEmail('');
       setErrors({});
       onAdded(member);
     } catch (err) {
@@ -51,13 +51,15 @@ function AddMemberForm({ teamId, memberIds, canAssignManager, onAdded }) {
 
   return (
     <form className="card inline-form" onSubmit={handleSubmit} noValidate>
-      <UserSelect
-        label="Add a member"
-        value={userId}
-        exclude={memberIds}
-        error={errors.userId}
+      <FormField
+        label="Add a member by email"
+        name="email"
+        type="email"
+        placeholder="name@company.com"
+        value={email}
+        error={errors.email}
         onChange={(event) => {
-          setUserId(event.target.value);
+          setEmail(event.target.value);
           setErrors({});
         }}
       />
@@ -155,7 +157,6 @@ export default function TeamDetailPage() {
       {canManage && (
         <AddMemberForm
           teamId={team._id}
-          memberIds={members.map((m) => m.user._id)}
           canAssignManager={canAssignManager}
           onAdded={(member) => afterChange(member.user._id)}
         />

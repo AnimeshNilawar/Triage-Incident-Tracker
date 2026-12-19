@@ -2,13 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Can from '../components/Can';
 import FormField from '../components/FormField';
-import UserSelect from '../components/UserSelect';
 import { useToast } from '../components/Toast';
 import { createTeam, listTeams } from '../api/teams';
 import { ROLE_LABELS } from '../utils/permissions';
 import { toFieldErrors } from '../utils/formErrors';
 
-const EMPTY_TEAM = { name: '', description: '', teamLead: '' };
+const EMPTY_TEAM = { name: '', description: '', teamLeadEmail: '' };
 
 function CreateTeamForm({ onCreated, onCancel }) {
   const toast = useToast();
@@ -26,7 +25,7 @@ function CreateTeamForm({ onCreated, onCancel }) {
     event.preventDefault();
     const clientErrors = {};
     if (values.name.trim().length < 2) clientErrors.name = 'Name must be at least 2 characters';
-    if (!values.teamLead) clientErrors.teamLead = 'Choose the team’s first Team Lead';
+    if (!values.teamLeadEmail.trim()) clientErrors.teamLeadEmail = 'Enter the email of the team’s first Team Lead';
     setErrors(clientErrors);
     if (Object.keys(clientErrors).length > 0) return;
 
@@ -55,12 +54,14 @@ function CreateTeamForm({ onCreated, onCancel }) {
         onChange={handleChange}
         error={errors.description}
       />
-      <UserSelect
-        label="First Team Lead"
-        name="teamLead"
-        value={values.teamLead}
+      <FormField
+        label="First Team Lead’s email"
+        name="teamLeadEmail"
+        type="email"
+        placeholder="name@company.com"
+        value={values.teamLeadEmail}
         onChange={handleChange}
-        error={errors.teamLead}
+        error={errors.teamLeadEmail}
       />
       <div className="form-actions">
         <button type="submit" className="btn" disabled={saving}>
