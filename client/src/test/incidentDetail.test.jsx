@@ -14,7 +14,7 @@ vi.mock('../api/incidents', () => ({
   updateIncident: vi.fn(),
   deleteIncident: vi.fn(),
 }));
-vi.mock('../components/LazyMarkdown', () => ({ MarkdownView: ({ source }) => <div>{source}</div> }));
+vi.mock('../components/LazyMarkdown', () => ({ MarkdownEditor: () => null, MarkdownView: ({ source }) => <div>{source}</div> }));
 
 const platform = { _id: 'team-platform', name: 'Platform' };
 const rahul = { _id: 'u2', name: 'Rahul', email: 'rahul@example.com' };

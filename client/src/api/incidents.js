@@ -24,6 +24,29 @@ export async function updateIncident(id, changes) {
   return data.data;
 }
 
+// `action` is a workflow endpoint such as 'investigate' or 'approve-resolution'.
+export async function transitionIncident(id, action, body = {}) {
+  const { data } = await api.post(`/incidents/${id}/${action}`, body);
+  return data.data;
+}
+
+// Comments and activity come newest first as { items, nextCursor }; pass the
+// cursor back as `before` for the next page.
+export async function listComments(id, params = {}) {
+  const { data } = await api.get(`/incidents/${id}/comments`, { params: clean(params) });
+  return data.data;
+}
+
+export async function addComment(id, body) {
+  const { data } = await api.post(`/incidents/${id}/comments`, { body });
+  return data.data;
+}
+
+export async function listActivity(id, params = {}) {
+  const { data } = await api.get(`/incidents/${id}/activity`, { params: clean(params) });
+  return data.data;
+}
+
 export async function deleteIncident(id) {
   await api.delete(`/incidents/${id}`);
 }

@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import AssigneePicker from '../components/AssigneePicker';
 import { SeverityBadge, StatusBadge } from '../components/Badges';
 import { MarkdownView } from '../components/LazyMarkdown';
+import CommentsTab from '../components/CommentsTab';
+import TimelineTab from '../components/TimelineTab';
 import { useToast } from '../components/Toast';
+import WorkflowActions from '../components/WorkflowActions';
 import { useAuth } from '../context/AuthContext';
 import { useTeam } from '../context/TeamContext';
 import { deleteIncident, getIncident, updateIncident } from '../api/incidents';
 import { can, ROLE_LABELS } from '../utils/permissions';
 import { formatDate } from '../utils/incidentLabels';
+
+const TABS = { overview: 'Overview', comments: 'Comments', timeline: 'Timeline' };
 
 const sameEmails = (a, b) => a.length === b.length && a.every((email) => b.includes(email));
 
@@ -72,6 +77,29 @@ function AssignForm({ incident, onAssigned }) {
   );
 }
 
+function Overview({ incident }) {
+  return (
+    <>
+      <article className="card">
+        <h2>Description</h2>
+        <MarkdownView source={incident.description} />
+      </article>
+      {incident.rootCause && (
+        <article className="card">
+          <h2>Root cause</h2>
+          <MarkdownView source={incident.rootCause} />
+        </article>
+      )}
+      {incident.resolutionNotes && (
+        <article className="card">
+          <h2>Resolution notes</h2>
+          <MarkdownView source={incident.resolutionNotes} />
+        </article>
+      )}
+    </>
+  );
+}
+
 export default function IncidentDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -80,6 +108,8 @@ export default function IncidentDetailPage() {
   const { roleFor } = useTeam();
   const [incident, setIncident] = useState(null);
   const [notFound, setNotFound] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') in TABS ? params.get('tab') : 'overview';
 
   const load = useCallback(() => {
     getIncident(id)
@@ -129,7 +159,8 @@ export default function IncidentDetailPage() {
             <span className="muted">v{incident.currentVersion}</span>
           </div>
         </div>
-        <div className="form-actions">
+        <div className="form-actions header-actions">
+          <WorkflowActions context={context} onChanged={setIncident} onStale={load} />
           {can('editIncident', context) && (
             <Link to={`/incidents/${incident._id}/edit`} className="btn btn-secondary">
               Edit
@@ -143,11 +174,29 @@ export default function IncidentDetailPage() {
         </div>
       </div>
 
+      <nav className="tabs" aria-label="Incident sections">
+        {Object.entries(TABS).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            aria-current={tab === key ? 'page' : undefined}
+            onClick={() => setParams(key === 'overview' ? {} : { tab: key }, { replace: true })}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
       <div className="detail-grid">
-        <article className="card">
-          <h2>Description</h2>
-          <MarkdownView source={incident.description} />
-        </article>
+        <div>
+          {tab === 'overview' && <Overview incident={incident} />}
+          {tab === 'comments' && (
+            <CommentsTab key={incident._id} incidentId={incident._id} canComment={can('comment', context)} />
+          )}
+          {tab === 'timeline' && (
+            <TimelineTab key={`${incident._id}-${incident.currentVersion}`} incidentId={incident._id} />
+          )}
+        </div>
 
         <aside className="card detail-meta">
           <dl>
@@ -173,8 +222,24 @@ export default function IncidentDetailPage() {
             <dd>{formatDate(incident.createdAt)}</dd>
             <dt>Last updated</dt>
             <dd>{formatDate(incident.updatedAt)}</dd>
+            {incident.resolvedAt && (
+              <>
+                <dt>Resolved</dt>
+                <dd>
+                  {formatDate(incident.resolvedAt)}
+                  {incident.resolvedBy && `, approved by ${incident.resolvedBy.name}`}
+                </dd>
+              </>
+            )}
           </dl>
-          {can('assignIncident', context) && <AssignForm incident={incident} onAssigned={setIncident} />}
+          {can('assignIncident', context) && (
+            <AssignForm
+              // Start over when the saved assignees change, here or by someone else.
+              key={incident.assignees.map((a) => a._id).join()}
+              incident={incident}
+              onAssigned={setIncident}
+            />
+          )}
         </aside>
       </div>
     </section>

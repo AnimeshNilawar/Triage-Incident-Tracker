@@ -153,7 +153,8 @@ a {
   border-radius: var(--radius);
 }
 
-.field.has-error input {
+.field.has-error input,
+.field.has-error textarea {
   border-color: var(--danger);
 }
 
@@ -359,6 +360,91 @@ a.btn {
 
 .assign-form .field {
   margin-bottom: 0.6rem;
+}
+
+.header-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs button {
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  font: inherit;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.tabs button[aria-current] {
+  color: var(--text);
+  font-weight: 600;
+  border-bottom-color: var(--primary);
+}
+
+/* Comments and timeline */
+.comment-form {
+  margin-bottom: 1.25rem;
+}
+
+.comment-form .field {
+  margin-bottom: 0.6rem;
+}
+
+.feed {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.feed li {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.feed .muted {
+  font-size: 0.85rem;
+}
+
+.plain-text {
+  margin: 0.3rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.feed-note {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+}
+
+/* Dialogs */
+.modal {
+  width: min(640px, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--surface);
+}
+
+.modal::backdrop {
+  background: rgba(20, 28, 40, 0.45);
+}
+
+.modal h2 {
+  margin: 0 0 1rem;
+  font-size: 1.1rem;
 }
 
 /* Assignee search */
