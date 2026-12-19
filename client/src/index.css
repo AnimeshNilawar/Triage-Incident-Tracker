@@ -427,6 +427,73 @@ a.btn {
   color: var(--muted);
 }
 
+.feed-actions {
+  margin-top: 0.5rem;
+}
+
+/* History */
+.compare-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.diff h3 {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.9rem;
+}
+
+.diff-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.diff-sides > div {
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+
+.diff-sides .muted {
+  display: block;
+  font-size: 0.75rem;
+}
+
+.line-diff {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.85rem;
+}
+
+.line-diff > div {
+  padding: 0.1rem 0.6rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.line-mark {
+  display: inline-block;
+  width: 1.2rem;
+  color: var(--muted);
+}
+
+.line-added { background: #e8f4ec; }
+.line-removed { background: #fdecec; }
+
+.snapshot dt {
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.snapshot dd {
+  margin: 0;
+}
+
 /* Dialogs */
 .modal {
   width: min(640px, calc(100vw - 2rem));

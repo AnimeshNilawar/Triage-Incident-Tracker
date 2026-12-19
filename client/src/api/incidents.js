@@ -47,6 +47,27 @@ export async function listActivity(id, params = {}) {
   return data.data;
 }
 
+// Versions come newest first as { items, nextCursor }, like the feeds above.
+export async function listHistory(id, params = {}) {
+  const { data } = await api.get(`/incidents/${id}/history`, { params: clean(params) });
+  return data.data;
+}
+
+export async function getVersion(id, version) {
+  const { data } = await api.get(`/incidents/${id}/history/${version}`);
+  return data.data;
+}
+
+export async function diffVersions(id, { from, to }) {
+  const { data } = await api.get(`/incidents/${id}/diff`, { params: { from, to } });
+  return data.data;
+}
+
+export async function revertIncident(id, version, message = '') {
+  const { data } = await api.post(`/incidents/${id}/revert/${version}`, { message });
+  return data.data;
+}
+
 export async function deleteIncident(id) {
   await api.delete(`/incidents/${id}`);
 }

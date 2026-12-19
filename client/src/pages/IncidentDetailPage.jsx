@@ -4,6 +4,7 @@ import AssigneePicker from '../components/AssigneePicker';
 import { SeverityBadge, StatusBadge } from '../components/Badges';
 import { MarkdownView } from '../components/LazyMarkdown';
 import CommentsTab from '../components/CommentsTab';
+import HistoryTab from '../components/HistoryTab';
 import TimelineTab from '../components/TimelineTab';
 import { useToast } from '../components/Toast';
 import WorkflowActions from '../components/WorkflowActions';
@@ -13,7 +14,7 @@ import { deleteIncident, getIncident, updateIncident } from '../api/incidents';
 import { can, ROLE_LABELS } from '../utils/permissions';
 import { formatDate } from '../utils/incidentLabels';
 
-const TABS = { overview: 'Overview', comments: 'Comments', timeline: 'Timeline' };
+const TABS = { overview: 'Overview', comments: 'Comments', timeline: 'Timeline', history: 'History' };
 
 const sameEmails = (a, b) => a.length === b.length && a.every((email) => b.includes(email));
 
@@ -109,7 +110,7 @@ export default function IncidentDetailPage() {
   const [incident, setIncident] = useState(null);
   const [notFound, setNotFound] = useState(false);
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') in TABS ? params.get('tab') : 'overview';
+  const tab = Object.hasOwn(TABS, params.get('tab')) ? params.get('tab') : 'overview';
 
   const load = useCallback(() => {
     getIncident(id)
@@ -195,6 +196,15 @@ export default function IncidentDetailPage() {
           )}
           {tab === 'timeline' && (
             <TimelineTab key={`${incident._id}-${incident.currentVersion}`} incidentId={incident._id} />
+          )}
+          {tab === 'history' && (
+            <HistoryTab
+              key={`${incident._id}-${incident.currentVersion}`}
+              incident={incident}
+              canRevert={can('revertIncident', context)}
+              onChanged={setIncident}
+              onStale={load}
+            />
           )}
         </div>
 
