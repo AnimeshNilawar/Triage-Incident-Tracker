@@ -13,6 +13,8 @@ const baseIncident = (team) => ({
   team: team._id.toString(),
 });
 
+const emailsOf = (res) => res.body.data.assignees.map((a) => a.email).sort();
+
 describe('incidents', () => {
   let admin;
   let manager;
@@ -65,7 +67,7 @@ describe('incidents', () => {
         currentVersion: 1,
         team: { name: 'Platform' },
         createdBy: { email: sde.user.email },
-        assignee: null,
+        assignees: [],
       });
 
       const revisions = await IncidentRevision.find({ incident: res.body.data._id });
@@ -96,21 +98,33 @@ describe('incidents', () => {
       expect(res.body.errors[0].field).toBe('team');
     });
 
-    it('lets a Team Lead assign by email, but not an SDE', async () => {
-      const assigned = await create(lead, { ...baseIncident(platform), assigneeEmail: sde.user.email });
+    it('lets a Team Lead assign several people by email, but not an SDE', async () => {
+      const assigned = await create(lead, {
+        ...baseIncident(platform),
+        assigneeEmails: [sde.user.email, otherSde.user.email, sde.user.email.toUpperCase()],
+      });
       expect(assigned.status).toBe(201);
-      expect(assigned.body.data.assignee.email).toBe(sde.user.email);
+      expect(emailsOf(assigned)).toEqual([sde.user.email, otherSde.user.email].sort());
 
-      const refused = await create(sde, { ...baseIncident(platform), assigneeEmail: sde.user.email });
+      const refused = await create(sde, { ...baseIncident(platform), assigneeEmails: [sde.user.email] });
       expect(refused.status).toBe(403);
     });
 
     it('only assigns active Managers, Team Leads and SDEs of the team', async () => {
       for (const email of [viewer.user.email, outsider.user.email, 'nobody@example.com']) {
-        const res = await create(lead, { ...baseIncident(platform), assigneeEmail: email });
+        const res = await create(lead, { ...baseIncident(platform), assigneeEmails: [sde.user.email, email] });
         expect(res.status).toBe(422);
-        expect(res.body.errors[0].field).toBe('assigneeEmail');
+        expect(res.body.errors).toHaveLength(1);
+        expect(res.body.errors[0].field).toBe('assigneeEmails');
+        expect(res.body.errors[0].message).toContain(email);
       }
+    });
+
+    it('refuses more than 10 assignees', async () => {
+      const assigneeEmails = Array.from({ length: 11 }, (_, i) => `person${i}@example.com`);
+      const res = await create(lead, { ...baseIncident(platform), assigneeEmails });
+      expect(res.status).toBe(400);
+      expect(res.body.errors[0].field).toBe('assigneeEmails');
     });
   });
 
@@ -118,7 +132,7 @@ describe('incidents', () => {
     beforeEach(async () => {
       const seed = [
         { title: 'Database failover', severity: 'critical', service: 'postgres', status: 'investigating' },
-        { title: 'Slow dashboard', severity: 'low', service: 'web', assignee: sde.user._id },
+        { title: 'Slow dashboard', severity: 'low', service: 'web', assignees: [otherSde.user._id, sde.user._id] },
         { title: 'Login errors', severity: 'high', service: 'auth' },
       ];
       for (const fields of seed) {
@@ -173,7 +187,11 @@ describe('incidents', () => {
       expect((await list(lead, '?q=.*')).body.data.total).toBe(0);
     });
 
-    it('filters by assignee: me and none', async () => {
+    it('filters by assignee: me, none and a person', async () => {
+      expect((await list(lead, `?assignee=${otherSde.user._id}`)).body.data.items.map((i) => i.title)).toEqual([
+        'Slow dashboard',
+      ]);
+      expect((await list(lead, '?assignee=me')).body.data.total).toBe(0);
       expect((await list(sde, '?assignee=me')).body.data.items.map((i) => i.title)).toEqual([
         'Slow dashboard',
       ]);
@@ -255,22 +273,51 @@ describe('incidents', () => {
     });
 
     it('lets the Team Lead assign and change severity', async () => {
-      const res = await patch(lead, incident, { assigneeEmail: otherSde.user.email, severity: 'critical' });
+      const res = await patch(lead, incident, { assigneeEmails: [otherSde.user.email], severity: 'critical' });
 
       expect(res.status).toBe(200);
-      expect(res.body.data.assignee.email).toBe(otherSde.user.email);
+      expect(emailsOf(res)).toEqual([otherSde.user.email]);
       expect(res.body.data.severity).toBe('critical');
       expect(await ActivityLog.countDocuments({ incident: incident._id, type: 'assigned' })).toBe(1);
     });
 
-    it('can unassign with an empty email', async () => {
-      await patch(lead, incident, { assigneeEmail: otherSde.user.email });
-      const res = await patch(lead, incident, { assigneeEmail: '' });
-      expect(res.body.data.assignee).toBeNull();
+    it('removes one assignee, then everyone with an empty list', async () => {
+      await patch(lead, incident, { assigneeEmails: [sde.user.email, otherSde.user.email] });
+
+      const one = await patch(lead, incident, { assigneeEmails: [otherSde.user.email] });
+      expect(emailsOf(one)).toEqual([otherSde.user.email]);
+      const revision = await IncidentRevision.findOne({ incident: incident._id, version: 3 }).lean();
+      expect(revision.changes).toEqual([
+        {
+          field: 'assignees',
+          from: [sde.user._id.toString(), otherSde.user._id.toString()].sort(),
+          to: [otherSde.user._id.toString()],
+        },
+      ]);
+
+      const none = await patch(lead, incident, { assigneeEmails: [] });
+      expect(none.body.data.assignees).toEqual([]);
+    });
+
+    it('writes no revision when only the order of assignees differs', async () => {
+      await patch(lead, incident, { assigneeEmails: [sde.user.email, otherSde.user.email] });
+      const res = await patch(lead, incident, { assigneeEmails: [otherSde.user.email, sde.user.email] });
+      expect(res.status).toBe(200);
+      expect(res.body.data.currentVersion).toBe(2);
+    });
+
+    it('keeps an assignee who was deactivated, but will not add one', async () => {
+      await patch(lead, incident, { assigneeEmails: [otherSde.user.email] });
+      await otherSde.user.set({ isActive: false }).save();
+
+      const kept = await patch(lead, incident, { assigneeEmails: [otherSde.user.email, sde.user.email] });
+      expect(kept.status).toBe(200);
+      await patch(lead, incident, { assigneeEmails: [] });
+      expect((await patch(lead, incident, { assigneeEmails: [otherSde.user.email] })).status).toBe(422);
     });
 
     it('stops an SDE assigning or changing severity (403)', async () => {
-      expect((await patch(sde, incident, { assigneeEmail: sde.user.email })).status).toBe(403);
+      expect((await patch(sde, incident, { assigneeEmails: [sde.user.email] })).status).toBe(403);
       const res = await patch(sde, incident, { severity: 'critical' });
       expect(res.status).toBe(403);
       expect(res.body.message).toMatch(/Ask for it in a comment/);
@@ -279,8 +326,10 @@ describe('incidents', () => {
     it('lets an SDE edit only incidents they created or are assigned', async () => {
       expect((await patch(otherSde, incident, { title: 'Hijacked title' })).status).toBe(403);
 
-      await patch(lead, incident, { assigneeEmail: otherSde.user.email });
-      expect((await patch(otherSde, incident, { title: 'Now I am assigned' })).status).toBe(200);
+      const byLead = (await create(lead, baseIncident(platform))).body.data;
+      await patch(lead, byLead, { assigneeEmails: [sde.user.email, otherSde.user.email] });
+      expect((await patch(sde, byLead, { title: 'First assignee edits' })).status).toBe(200);
+      expect((await patch(otherSde, byLead, { title: 'Second assignee edits' })).status).toBe(200);
     });
 
     it('refuses Viewers (403) and outsiders (404)', async () => {
@@ -292,9 +341,9 @@ describe('incidents', () => {
       const paymentsIncident = (await create(outsider, baseIncident(payments))).body.data;
 
       // Team Lead on Platform: may assign there.
-      expect((await patch(lead, incident, { assigneeEmail: sde.user.email })).status).toBe(200);
+      expect((await patch(lead, incident, { assigneeEmails: [sde.user.email] })).status).toBe(200);
       // Only an SDE on Payments: may not assign or edit someone else's incident.
-      expect((await patch(lead, paymentsIncident, { assigneeEmail: lead.user.email })).status).toBe(403);
+      expect((await patch(lead, paymentsIncident, { assigneeEmails: [lead.user.email] })).status).toBe(403);
       expect((await patch(lead, paymentsIncident, { title: 'Edited by SDE' })).status).toBe(403);
     });
 

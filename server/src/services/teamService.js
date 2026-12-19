@@ -3,7 +3,9 @@ const Team = require('../models/Team');
 const Membership = require('../models/Membership');
 const User = require('../models/User');
 const activityService = require('./activityService');
+const incidentService = require('./incidentService');
 const policy = require('../policies/teamPolicy');
+const { canBeAssigned } = require('../policies/incidentPolicy');
 const {
   ConflictError,
   ForbiddenError,
@@ -168,6 +170,12 @@ async function changeMemberRole(user, teamId, userId, { role }) {
       { actor: user._id, team: team._id, type: 'member_role_changed', subject: userId, from, to: role },
       session
     );
+    if (!canBeAssigned(target)) {
+      await incidentService.unassignFromTeam(
+        { actor: user, teamId: team._id, userId: target.user, message: 'Unassigned: can no longer work incidents' },
+        session
+      );
+    }
     return target;
   });
   return populateMember(membership);
@@ -187,6 +195,10 @@ async function removeMember(user, teamId, userId) {
     await Membership.deleteOne({ _id: target._id }, { session });
     await activityService.log(
       { actor: user._id, team: team._id, type: 'member_removed', subject: userId, from: target.role },
+      session
+    );
+    await incidentService.unassignFromTeam(
+      { actor: user, teamId: team._id, userId: target.user, message: 'Unassigned: left the team' },
       session
     );
   });

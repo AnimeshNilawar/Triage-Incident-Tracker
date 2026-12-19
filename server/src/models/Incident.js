@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const SEVERITIES = ['low', 'medium', 'high', 'critical'];
 const STATUSES = ['open', 'investigating', 'resolution_proposed', 'resolved', 'closed'];
+const MAX_ASSIGNEES = 10;
 
 // Fields whose every change is recorded as a revision. Comments are not
 // versioned; they are an append-only log of their own.
@@ -10,7 +11,7 @@ const VERSIONED_FIELDS = [
   'description',
   'severity',
   'status',
-  'assignee',
+  'assignees',
   'service',
   'team',
   'rootCause',
@@ -28,7 +29,8 @@ const incidentSchema = new mongoose.Schema(
     status: { type: String, enum: STATUSES, default: 'open' },
     service: { type: String, required: true, trim: true, maxlength: 60 },
     team: { type: ObjectId, ref: 'Team', required: true },
-    assignee: { type: ObjectId, ref: 'User', default: null },
+    // Everyone working the incident. All assignees are equal; there is no owner.
+    assignees: [{ type: ObjectId, ref: 'User' }],
     createdBy: { type: ObjectId, ref: 'User', required: true },
     rootCause: { type: String, trim: true, maxlength: 5000, default: '' },
     resolutionNotes: { type: String, trim: true, maxlength: 5000, default: '' },
@@ -45,7 +47,7 @@ incidentSchema.index({ team: 1 });
 incidentSchema.index({ status: 1 });
 incidentSchema.index({ severity: 1 });
 incidentSchema.index({ service: 1 });
-incidentSchema.index({ assignee: 1 });
+incidentSchema.index({ assignees: 1 });
 incidentSchema.index({ createdAt: -1 });
 // Title search is a case-insensitive substring match rather than a $text
 // index, which only matches whole words ("data" would miss "database").
@@ -58,6 +60,6 @@ incidentSchema.set('toJSON', {
 });
 
 const Incident = mongoose.model('Incident', incidentSchema);
-Object.assign(Incident, { SEVERITIES, STATUSES, VERSIONED_FIELDS });
+Object.assign(Incident, { SEVERITIES, STATUSES, VERSIONED_FIELDS, MAX_ASSIGNEES });
 
 module.exports = Incident;

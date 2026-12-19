@@ -2,10 +2,25 @@ const request = require('supertest');
 const app = require('../src/app');
 const Membership = require('../src/models/Membership');
 const ActivityLog = require('../src/models/ActivityLog');
+const Incident = require('../src/models/Incident');
+const IncidentRevision = require('../src/models/IncidentRevision');
 const { createUser, createTeam, auth } = require('./helpers');
 
 const roleOf = async (team, user) =>
   (await Membership.findOne({ team: team._id, user: user._id }))?.role ?? null;
+
+const createIncident = (team, createdBy, assignees) =>
+  Incident.create({
+    title: 'Database failover',
+    description: 'details',
+    service: 'postgres',
+    team: team._id,
+    createdBy: createdBy.user._id,
+    assignees: assignees.map((a) => a.user._id),
+  });
+
+const assigneesOf = async (incident) =>
+  (await Incident.findById(incident._id)).assignees.map(String);
 
 describe('teams', () => {
   let admin;
@@ -216,6 +231,16 @@ describe('teams', () => {
       expect(entry).toMatchObject({ from: 'sde', to: 'viewer' });
     });
 
+    it('unassigns someone who becomes a Viewer, but not on other role changes', async () => {
+      const incident = await createIncident(platform, lead, [sde, lead]);
+
+      await change(lead, sde, 'team_lead');
+      expect(await assigneesOf(incident)).toHaveLength(2);
+
+      await change(lead, sde, 'viewer');
+      expect(await assigneesOf(incident)).toEqual([lead.user._id.toString()]);
+    });
+
     it('refuses to demote the last Team Lead', async () => {
       const res = await change(lead, lead, 'sde');
       expect(res.status).toBe(422);
@@ -262,6 +287,21 @@ describe('teams', () => {
 
       const entry = await ActivityLog.findOne({ type: 'member_removed' });
       expect(entry).toMatchObject({ from: 'viewer' });
+    });
+
+    it('unassigns the member from that team’s incidents only, with a revision', async () => {
+      const payments = await createTeam('Payments', [[sde.user, 'sde']]);
+      const here = await createIncident(platform, lead, [sde, lead]);
+      const elsewhere = await createIncident(payments, sde, [sde]);
+
+      expect((await remove(lead, sde)).status).toBe(200);
+
+      expect(await assigneesOf(here)).toEqual([lead.user._id.toString()]);
+      expect(await assigneesOf(elsewhere)).toEqual([sde.user._id.toString()]);
+      const revision = await IncidentRevision.findOne({ incident: here._id, version: 2 });
+      expect(revision.message).toBe('Unassigned: left the team');
+      expect(revision.snapshot.assignees).toEqual([lead.user._id.toString()]);
+      expect(await ActivityLog.countDocuments({ incident: here._id, type: 'assigned' })).toBe(1);
     });
 
     it('refuses to remove the last Team Lead', async () => {

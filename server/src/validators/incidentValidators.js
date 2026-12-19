@@ -24,12 +24,14 @@ const service = z
   .min(1, 'Service is required')
   .max(60, 'Service must be at most 60 characters');
 
-// People are picked by email. An empty string or null means "unassigned".
-const assigneeEmail = z.union([
-  z.string().trim().toLowerCase().email('Assignee email must be valid'),
-  z.literal(''),
-  z.null(),
-]);
+// People are picked by email. An empty list means "unassigned".
+const assigneeEmails = z
+  .array(z.string().trim().toLowerCase().email('Assignee email must be valid'))
+  .transform((emails) => [...new Set(emails)])
+  .refine(
+    (emails) => emails.length <= Incident.MAX_ASSIGNEES,
+    `An incident can have at most ${Incident.MAX_ASSIGNEES} assignees`
+  );
 
 const incidentParams = z.object({ id: objectId });
 
@@ -39,7 +41,7 @@ const createIncidentBody = z.object({
   severity: severity.default('medium'),
   service,
   team: objectId,
-  assigneeEmail: assigneeEmail.optional(),
+  assigneeEmails: assigneeEmails.optional(),
 });
 
 // Status moves go through the workflow endpoints, so `status` (and any other
@@ -50,7 +52,7 @@ const updateIncidentBody = z
     description,
     severity,
     service,
-    assigneeEmail,
+    assigneeEmails,
     message: z.string().trim().max(200, 'Message must be at most 200 characters'),
   })
   .partial()

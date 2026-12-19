@@ -20,7 +20,7 @@ const LONG_TEXT_FIELDS = ['description', 'rootCause', 'resolutionNotes'];
 function populateIncident(query) {
   return query.populate([
     { path: 'team', select: 'name' },
-    { path: 'assignee', select: PERSON_FIELDS },
+    { path: 'assignees', select: PERSON_FIELDS },
     { path: 'createdBy', select: PERSON_FIELDS },
     { path: 'resolvedBy', select: PERSON_FIELDS },
     { path: 'escalatedTo', select: PERSON_FIELDS },
@@ -31,67 +31,100 @@ function populateIncident(query) {
 // before and after live in the revision.
 function activitiesFor(changes) {
   return changes.map(({ field, from, to }) => {
-    if (field === 'assignee') return { type: 'assigned', field, from, to };
+    if (field === 'assignees') return { type: 'assigned', field, from, to };
     if (field === 'status') return { type: 'status_changed', field, from, to };
     if (LONG_TEXT_FIELDS.includes(field)) return { type: 'updated', field };
     return { type: 'updated', field, from, to };
   });
 }
 
-// Turns an assignee email into a user id. The person must be an active
-// Manager, Team Lead or SDE on the incident's team.
-async function resolveAssignee(teamId, email) {
-  if (email === undefined) return undefined;
-  if (email === null || email === '') return null;
+// Turns assignee emails into user ids. Each person must be an active Manager,
+// Team Lead or SDE on the incident's team. People already assigned are not
+// checked again, so one deactivated assignee doesn't block other edits.
+async function resolveAssignees(teamId, emails, currentIds = []) {
+  if (emails.length === 0) return [];
 
-  const user = await User.findOne({ email });
-  const membership =
-    user && user.isActive ? await Membership.findOne({ team: teamId, user: user._id }) : null;
-  if (!policy.canBeAssigned(membership)) {
-    throw new UnprocessableError('This person can’t be assigned to the incident', [
-      { field: 'assigneeEmail', message: 'Must be an active Manager, Team Lead or SDE on this team' },
-    ]);
+  const users = await User.find({ email: { $in: emails } });
+  const memberships = await Membership.find({ team: teamId, user: { $in: users.map((u) => u._id) } });
+  const userByEmail = new Map(users.map((u) => [u.email, u]));
+  const membershipByUser = new Map(memberships.map((m) => [m.user.toString(), m]));
+  const alreadyAssigned = new Set(currentIds.map(String));
+
+  const isAllowed = (email) => {
+    const user = userByEmail.get(email);
+    if (!user) return false;
+    const userId = user._id.toString();
+    return (
+      alreadyAssigned.has(userId) ||
+      (user.isActive && policy.canBeAssigned(membershipByUser.get(userId)))
+    );
+  };
+  const refused = emails.filter((email) => !isAllowed(email));
+  if (refused.length > 0) {
+    throw new UnprocessableError(
+      'Some people can’t be assigned to the incident',
+      refused.map((email) => ({
+        field: 'assigneeEmails',
+        message: `${email} must be an active Manager, Team Lead or SDE on this team`,
+      }))
+    );
   }
-  return user._id;
+  return emails.map((email) => userByEmail.get(email)._id);
 }
 
-// The single path by which an existing incident changes. In one transaction
-// it bumps currentVersion (only if nobody else did first), writes the
-// revision with its snapshot and changes, and writes the timeline entries.
-async function commitChanges({ incident, set, changes, user, message = '', revertedFrom = null }) {
-  let updated;
-  await mongoose.connection.transaction(async (session) => {
-    updated = await Incident.findOneAndUpdate(
-      { _id: incident._id, currentVersion: incident.currentVersion },
-      { $set: set, $inc: { currentVersion: 1 } },
-      { new: true, runValidators: true, session }
-    );
-    if (!updated) {
-      throw new ConflictError('This incident was changed by someone else. Reload it and try again.');
-    }
-    await IncidentRevision.create(
-      [
-        {
-          incident: updated._id,
-          version: updated.currentVersion,
-          snapshot: pickVersioned(updated),
-          changes,
-          message,
-          author: user._id,
-          revertedFrom,
-        },
-      ],
-      { session }
-    );
-    await ActivityLog.insertMany(
-      activitiesFor(changes).map((entry) => ({ ...entry, incident: updated._id, actor: user._id })),
-      { session }
-    );
-  });
-  return populateIncident(Incident.findById(updated._id));
+// The single path by which an existing incident changes. Inside the caller's
+// transaction it bumps currentVersion (only if nobody else did first), writes
+// the revision with its snapshot and changes, and writes the timeline entries.
+async function writeChanges(
+  { incident, set, changes, user, message = '', revertedFrom = null },
+  session
+) {
+  const updated = await Incident.findOneAndUpdate(
+    { _id: incident._id, currentVersion: incident.currentVersion },
+    { $set: set, $inc: { currentVersion: 1 } },
+    { new: true, runValidators: true, session }
+  );
+  if (!updated) {
+    throw new ConflictError('This incident was changed by someone else. Reload it and try again.');
+  }
+  await IncidentRevision.create(
+    [
+      {
+        incident: updated._id,
+        version: updated.currentVersion,
+        snapshot: pickVersioned(updated),
+        changes,
+        message,
+        author: user._id,
+        revertedFrom,
+      },
+    ],
+    { session }
+  );
+  await ActivityLog.insertMany(
+    activitiesFor(changes).map((entry) => ({ ...entry, incident: updated._id, actor: user._id })),
+    { session }
+  );
 }
 
-async function createIncident(user, { assigneeEmail, ...fields }) {
+async function commitChanges(change) {
+  await mongoose.connection.transaction((session) => writeChanges(change, session));
+  return populateIncident(Incident.findById(change.incident._id));
+}
+
+// Takes someone off every incident of a team, for when they leave it or can
+// no longer be assigned. Runs inside the membership change's transaction, and
+// each incident gets a revision like any other edit.
+async function unassignFromTeam({ actor, teamId, userId, message }, session) {
+  const incidents = await Incident.find({ team: teamId, assignees: userId }).session(session);
+  for (const incident of incidents) {
+    const assignees = incident.assignees.filter((id) => !id.equals(userId));
+    const changes = diffFields(incident, { assignees });
+    await writeChanges({ incident, set: { assignees }, changes, user: actor, message }, session);
+  }
+}
+
+async function createIncident(user, { assigneeEmails = [], ...fields }) {
   const isAdmin = user.globalRole === 'admin';
   const membership = isAdmin ? null : await Membership.findOne({ team: fields.team, user: user._id });
 
@@ -103,15 +136,15 @@ async function createIncident(user, { assigneeEmail, ...fields }) {
   if (!policy.canCreate(user, membership)) {
     throw new ForbiddenError('Viewers cannot create incidents');
   }
-  if (assigneeEmail && !policy.canAssign(user, membership)) {
+  if (assigneeEmails.length > 0 && !policy.canAssign(user, membership)) {
     throw new ForbiddenError('Only admins, managers and team leads can assign incidents');
   }
-  const assignee = (await resolveAssignee(fields.team, assigneeEmail)) ?? null;
+  const assignees = await resolveAssignees(fields.team, assigneeEmails);
 
   let incident;
   await mongoose.connection.transaction(async (session) => {
     [incident] = await Incident.create(
-      [{ ...fields, assignee, createdBy: user._id, currentVersion: 1 }],
+      [{ ...fields, assignees, createdBy: user._id, currentVersion: 1 }],
       { session }
     );
     const snapshot = pickVersioned(incident);
@@ -122,7 +155,7 @@ async function createIncident(user, { assigneeEmail, ...fields }) {
           version: 1,
           snapshot,
           changes: Object.entries(snapshot)
-            .filter(([, value]) => value !== null && value !== '')
+            .filter(([, value]) => value !== null && value !== '' && value.length !== 0)
             .map(([field, to]) => ({ field, from: null, to })),
           message: 'Created',
           author: user._id,
@@ -138,14 +171,14 @@ async function createIncident(user, { assigneeEmail, ...fields }) {
 }
 
 async function updateIncident({ user, membership, incident, body }) {
-  const { message = '', assigneeEmail, ...fields } = body;
+  const { message = '', assigneeEmails, ...fields } = body;
   if (!policy.canEdit(user, membership, incident)) {
     throw new ForbiddenError('You cannot edit this incident');
   }
 
   const patch = { ...fields };
-  if (assigneeEmail !== undefined) {
-    patch.assignee = await resolveAssignee(incident.team, assigneeEmail);
+  if (assigneeEmails !== undefined) {
+    patch.assignees = await resolveAssignees(incident.team, assigneeEmails, incident.assignees);
   }
 
   const changes = diffFields(incident, patch);
@@ -154,7 +187,7 @@ async function updateIncident({ user, membership, incident, body }) {
   }
 
   const changed = new Set(changes.map((c) => c.field));
-  if (changed.has('assignee') && !policy.canAssign(user, membership)) {
+  if (changed.has('assignees') && !policy.canAssign(user, membership)) {
     throw new ForbiddenError('Only admins, managers and team leads can assign incidents');
   }
   if (changed.has('severity') && !policy.canChangeSeverity(user, membership)) {
@@ -192,9 +225,10 @@ async function listIncidents(user, { status, severity, service, team, assignee, 
   if (severity) filter.severity = severity;
   if (service) filter.service = new RegExp(escapeRegex(service), 'i');
   if (q) filter.title = new RegExp(escapeRegex(q), 'i');
-  if (assignee === 'me') filter.assignee = user._id;
-  else if (assignee === 'none') filter.assignee = null;
-  else if (assignee) filter.assignee = assignee;
+  // An id matches incidents whose list includes that person.
+  if (assignee === 'me') filter.assignees = user._id;
+  else if (assignee === 'none') filter.assignees = { $size: 0 };
+  else if (assignee) filter.assignees = assignee;
 
   const [items, total] = await Promise.all([
     populateIncident(
@@ -216,5 +250,6 @@ module.exports = {
   getIncident,
   listIncidents,
   commitChanges,
+  unassignFromTeam,
   populateIncident,
 };

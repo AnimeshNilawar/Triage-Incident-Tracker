@@ -9,7 +9,7 @@ const me = { _id: id(), globalRole: 'member' };
 const someoneElse = id();
 const as = (role) => ({ role });
 
-const incident = (overrides = {}) => ({ createdBy: someoneElse, assignee: null, ...overrides });
+const incident = (overrides = {}) => ({ createdBy: someoneElse, assignees: [], ...overrides });
 
 describe('incidentPolicy (permissions matrix)', () => {
   const roles = ['manager', 'team_lead', 'sde', 'viewer'];
@@ -47,7 +47,8 @@ describe('incidentPolicy (permissions matrix)', () => {
   it('lets an SDE edit only incidents they created or are assigned', () => {
     expect(policy.canEdit(me, as('sde'), incident())).toBe(false);
     expect(policy.canEdit(me, as('sde'), incident({ createdBy: me._id }))).toBe(true);
-    expect(policy.canEdit(me, as('sde'), incident({ assignee: me._id }))).toBe(true);
+    expect(policy.canEdit(me, as('sde'), incident({ assignees: [someoneElse, me._id] }))).toBe(true);
+    expect(policy.canEdit(me, as('sde'), incident({ assignees: [someoneElse] }))).toBe(false);
     expect(policy.canEdit(me, as('viewer'), incident({ createdBy: me._id }))).toBe(false);
     expect(policy.canEdit(me, as('team_lead'), incident())).toBe(true);
   });
@@ -55,13 +56,13 @@ describe('incidentPolicy (permissions matrix)', () => {
   it('lets an SDE move to investigating or propose only when assigned', () => {
     for (const rule of ['canMoveToInvestigating', 'canProposeResolution']) {
       expect(policy[rule](me, as('sde'), incident({ createdBy: me._id }))).toBe(false);
-      expect(policy[rule](me, as('sde'), incident({ assignee: me._id }))).toBe(true);
+      expect(policy[rule](me, as('sde'), incident({ assignees: [someoneElse, me._id] }))).toBe(true);
       expect(policy[rule](me, as('manager'), incident())).toBe(true);
     }
   });
 
   it('accepts populated references as well as ids', () => {
-    expect(policy.canEdit(me, as('sde'), incident({ assignee: { _id: me._id, name: 'Me' } }))).toBe(true);
+    expect(policy.canEdit(me, as('sde'), incident({ assignees: [{ _id: me._id, name: 'Me' }] }))).toBe(true);
   });
 
   it('does not let Viewers be assigned', () => {
@@ -77,7 +78,7 @@ describe('diffFields', () => {
     description: 'Primary is unreachable',
     severity: 'high',
     status: 'open',
-    assignee: null,
+    assignees: [],
     service: 'db',
     team: id(),
     rootCause: '',
@@ -90,11 +91,16 @@ describe('diffFields', () => {
   });
 
   it('compares ids by value and treats undefined and null alike', () => {
-    const userId = id();
-    expect(diffFields({ ...stored, assignee: userId }, { assignee: userId.toString() })).toEqual([]);
-    expect(diffFields({ ...stored, assignee: undefined }, { assignee: null })).toEqual([]);
-    expect(diffFields(stored, { assignee: userId.toString() })).toEqual([
-      { field: 'assignee', from: null, to: userId.toString() },
+    expect(diffFields(stored, { team: stored.team.toString() })).toEqual([]);
+    expect(diffFields({ ...stored, rootCause: undefined }, { rootCause: null })).toEqual([]);
+  });
+
+  it('compares assignees as a set, so order alone is not a change', () => {
+    const [a, b] = [id(), id()];
+    const assigned = { ...stored, assignees: [a, b] };
+    expect(diffFields(assigned, { assignees: [b.toString(), a.toString()] })).toEqual([]);
+    expect(diffFields(assigned, { assignees: [b] })).toEqual([
+      { field: 'assignees', from: [a.toString(), b.toString()].sort(), to: [b.toString()] },
     ]);
   });
 
