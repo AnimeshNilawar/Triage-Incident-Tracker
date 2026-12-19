@@ -1,4 +1,5 @@
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import Brand from '../components/Brand';
 import FormField from '../components/FormField';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/Toast';
@@ -27,7 +28,7 @@ export default function RegisterPage() {
   return (
     <div className="auth-page">
       <form className="auth-card" onSubmit={handleSubmit} noValidate>
-        <span className="brand">Triage</span>
+        <Brand />
         <h1>Create an account</h1>
         {formError && (
           <div className="form-error" role="alert">
