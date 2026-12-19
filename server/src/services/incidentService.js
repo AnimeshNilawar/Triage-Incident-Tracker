@@ -2,10 +2,12 @@ const mongoose = require('mongoose');
 const Incident = require('../models/Incident');
 const IncidentRevision = require('../models/IncidentRevision');
 const ActivityLog = require('../models/ActivityLog');
+const Comment = require('../models/Comment');
 const Membership = require('../models/Membership');
 const Team = require('../models/Team');
 const User = require('../models/User');
 const policy = require('../policies/incidentPolicy');
+const { TRANSITIONS, STATUS_LABELS } = require('./incidentWorkflow');
 const { diffFields, pickVersioned } = require('../utils/diffFields');
 const escapeRegex = require('../utils/escapeRegex');
 const {
@@ -28,14 +30,16 @@ function populateIncident(query) {
 }
 
 // One timeline entry per change. Long text is noted by field only; the full
-// before and after live in the revision.
-function activitiesFor(changes) {
-  return changes.map(({ field, from, to }) => {
+// before and after live in the revision. The message goes on the first entry.
+function activitiesFor(changes, message) {
+  const entries = changes.map(({ field, from, to }) => {
     if (field === 'assignees') return { type: 'assigned', field, from, to };
     if (field === 'status') return { type: 'status_changed', field, from, to };
     if (LONG_TEXT_FIELDS.includes(field)) return { type: 'updated', field };
     return { type: 'updated', field, from, to };
   });
+  if (message) entries[0].note = message;
+  return entries;
 }
 
 // Turns assignee emails into user ids. Each person must be an active Manager,
@@ -102,7 +106,7 @@ async function writeChanges(
     { session }
   );
   await ActivityLog.insertMany(
-    activitiesFor(changes).map((entry) => ({ ...entry, incident: updated._id, actor: user._id })),
+    activitiesFor(changes, message).map((entry) => ({ ...entry, incident: updated._id, actor: user._id })),
     { session }
   );
 }
@@ -200,6 +204,28 @@ async function updateIncident({ user, membership, incident, body }) {
   return commitChanges({ incident, set, changes, user, message });
 }
 
+// Moves an incident to another status, as the workflow table allows.
+async function transitionIncident(action, { user, membership, incident, body }) {
+  const { from, to, allowed, refusal, alsoSet } = TRANSITIONS[action];
+  if (!allowed(user, membership, incident)) {
+    throw new ForbiddenError(refusal);
+  }
+  if (!from.includes(incident.status)) {
+    throw new UnprocessableError(
+      `An incident that is ${STATUS_LABELS[incident.status]} can’t be moved to ${STATUS_LABELS[to]}`
+    );
+  }
+
+  const { reason: message = '', ...fields } = body;
+  const patch = { ...fields, status: to };
+  // Status first, so the timeline shows it (with the reason) before the rest.
+  const changes = diffFields(incident, patch).sort(
+    (a, b) => Number(b.field === 'status') - Number(a.field === 'status')
+  );
+  const set = { ...patch, ...alsoSet?.(user) };
+  return commitChanges({ incident, set, changes, user, message });
+}
+
 // Admin only. Removes the incident and everything recorded about it.
 async function deleteIncident(user, incident) {
   if (!policy.canDelete(user)) {
@@ -209,6 +235,7 @@ async function deleteIncident(user, incident) {
     await Incident.deleteOne({ _id: incident._id }, { session });
     await IncidentRevision.deleteMany({ incident: incident._id }, { session });
     await ActivityLog.deleteMany({ incident: incident._id }, { session });
+    await Comment.deleteMany({ incident: incident._id }, { session });
   });
 }
 
@@ -246,6 +273,7 @@ async function listIncidents(user, { status, severity, service, team, assignee, 
 module.exports = {
   createIncident,
   updateIncident,
+  transitionIncident,
   deleteIncident,
   getIncident,
   listIncidents,

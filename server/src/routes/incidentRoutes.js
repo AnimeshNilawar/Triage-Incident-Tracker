@@ -24,6 +24,41 @@ router.patch(
   validate({ body: v.updateIncidentBody }),
   asyncHandler(incidentController.update)
 );
+
+// Status workflow. Moves without input take an empty body.
+const move = (path, action, body = v.emptyBody) =>
+  router.post(
+    `/:id/${path}`,
+    incident,
+    validate({ body }),
+    asyncHandler(incidentController.transition(action))
+  );
+move('investigate', 'investigate');
+move('propose-resolution', 'propose', v.proposeBody);
+move('approve-resolution', 'approve');
+move('reject-resolution', 'reject', v.rejectBody);
+move('close', 'close');
+move('reopen', 'reopen', v.reopenBody);
+
+router.get(
+  '/:id/comments',
+  incident,
+  validate({ query: v.feedQuery }),
+  asyncHandler(incidentController.listComments)
+);
+router.post(
+  '/:id/comments',
+  incident,
+  validate({ body: v.commentBody }),
+  asyncHandler(incidentController.addComment)
+);
+router.get(
+  '/:id/activity',
+  incident,
+  validate({ query: v.feedQuery }),
+  asyncHandler(incidentController.listActivity)
+);
+
 router.delete('/:id', incident, asyncHandler(incidentController.remove));
 
 module.exports = router;

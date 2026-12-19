@@ -25,11 +25,13 @@ const activityLogSchema = new mongoose.Schema(
     field: { type: String },
     from: { type: mongoose.Schema.Types.Mixed },
     to: { type: mongoose.Schema.Types.Mixed },
+    // Why: the change note, or the reason for a rejection or reopening.
+    note: { type: String, trim: true, maxlength: 500 },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );
 
-activityLogSchema.index({ incident: 1, createdAt: -1 });
+activityLogSchema.index({ incident: 1, _id: -1 });
 activityLogSchema.index({ team: 1, createdAt: -1 });
 
 const ActivityLog = mongoose.model('ActivityLog', activityLogSchema);

@@ -58,6 +58,38 @@ const updateIncidentBody = z
   .partial()
   .strict();
 
+const longText = (label) =>
+  z.string().trim().max(5000, `${label} must be at most 5000 characters`);
+
+const proposeBody = z.object({
+  rootCause: z
+    .string({ required_error: 'Root cause is required' })
+    .trim()
+    .min(1, 'Root cause is required')
+    .max(5000, 'Root cause must be at most 5000 characters'),
+  resolutionNotes: longText('Resolution notes').default(''),
+});
+
+const reason = z.string({ required_error: 'Give a reason' }).trim().max(500, 'Reason must be at most 500 characters');
+const rejectBody = z.object({ reason: reason.min(1, 'Give a reason') });
+const reopenBody = z.object({ reason: reason.default('') });
+
+const emptyBody = z.object({});
+
+const commentBody = z.object({
+  body: z
+    .string({ required_error: 'Write a comment first' })
+    .trim()
+    .min(1, 'Write a comment first')
+    .max(2000, 'Comment must be at most 2000 characters'),
+});
+
+// Comments and timeline: newest first, continuing after the id in `before`.
+const feedQuery = z.object({
+  before: objectId.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
 const listIncidentsQuery = z.object({
   status: status.optional(),
   severity: severity.optional(),
@@ -69,4 +101,15 @@ const listIncidentsQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-module.exports = { incidentParams, createIncidentBody, updateIncidentBody, listIncidentsQuery };
+module.exports = {
+  incidentParams,
+  createIncidentBody,
+  updateIncidentBody,
+  proposeBody,
+  rejectBody,
+  reopenBody,
+  emptyBody,
+  commentBody,
+  feedQuery,
+  listIncidentsQuery,
+};

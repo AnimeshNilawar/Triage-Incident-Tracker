@@ -11,7 +11,7 @@ const incidentRevisionSchema = new mongoose.Schema(
     version: { type: Number, required: true, min: 1 },
     snapshot: { type: Mixed, required: true },
     changes: [{ _id: false, field: String, from: Mixed, to: Mixed }],
-    message: { type: String, trim: true, maxlength: 200, default: '' },
+    message: { type: String, trim: true, maxlength: 500, default: '' },
     author: { type: ObjectId, ref: 'User', required: true },
     revertedFrom: { type: Number, default: null },
   },
