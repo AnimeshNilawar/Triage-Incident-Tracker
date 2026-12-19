@@ -29,6 +29,15 @@ describe('app basics', () => {
     expect(res.body).toEqual({ success: false, message: 'Malformed JSON in request body' });
   });
 
+  it('trusts no proxy unless told how many there are', () => {
+    expect(app.get('trust proxy')).toBe(0);
+    process.env.TRUST_PROXY = '1';
+    jest.isolateModules(() => {
+      expect(require('../src/app').get('trust proxy')).toBe(1);
+    });
+    delete process.env.TRUST_PROXY;
+  });
+
   it('sets security headers', async () => {
     const res = await request(app).get('/api/health');
     expect(res.headers['x-content-type-options']).toBe('nosniff');

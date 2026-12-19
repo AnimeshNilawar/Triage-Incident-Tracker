@@ -1,9 +1,10 @@
 const app = require('./app');
 const env = require('./config/env');
 const { connectDB } = require('./config/db');
-const dns = require("dns");
+const dns = require('dns');
 
-dns.setServers(["8.8.8.8", "8.8.4.4"]);
+// Some home networks cannot look up Atlas addresses. Hosts use their own DNS.
+if (env.nodeEnv !== 'production') dns.setServers(['8.8.8.8', '8.8.4.4']);
 
 async function start() {
   await connectDB();

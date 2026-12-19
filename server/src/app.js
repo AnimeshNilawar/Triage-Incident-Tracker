@@ -12,6 +12,9 @@ const dashboardRoutes = require('./routes/dashboardRoutes');
 
 const app = express();
 
+// Behind a proxy, the login rate limit needs the visitor's address, not the proxy's.
+app.set('trust proxy', env.trustProxy);
+
 app.use(helmet());
 app.use(cors({ origin: env.clientOrigin }));
 app.use(express.json({ limit: '100kb' }));
