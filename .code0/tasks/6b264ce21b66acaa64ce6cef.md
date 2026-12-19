@@ -10,11 +10,11 @@ Repositories: AnimeshNilawar/Triage-Incident-Tracker
 - [x] Incidents CRUD, list and revisions (full-stack)
 - [x] Multiple assignees (full-stack)
 - [x] Status workflow, comments and timeline (full-stack)
-- [ ] Git-like history (full-stack)
-- [ ] Role-based dashboards and demo data (full-stack)
-- [ ] Should-haves (full-stack)
+- [x] Git-like history (full-stack)
+- [x] Role-based dashboards and demo data (full-stack)
+- [x] Should-haves (full-stack)
 - [ ] Nice-to-haves (full-stack)
-- [ ] README
+- [x] README
 
 ---
 

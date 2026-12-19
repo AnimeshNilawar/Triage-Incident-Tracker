@@ -63,6 +63,7 @@ Manager rights apply only on teams the manager belongs to.
 | Revert to an earlier version | Yes | Yes | Own team | No | No |
 | Delete incident | Yes | No | No | No | No |
 | Comment | Yes | Yes | Yes | Yes | No |
+| Escalate a critical incident | Yes | No | Yes | Yes | No |
 | Manage users and roles | Yes | No | No | No | No |
 | Create teams | Yes | No | No | No | No |
 | Manage team members | Yes | Own teams | Own team | No | No |
@@ -229,7 +230,7 @@ Every change to an incident is saved as a numbered, immutable revision, so the f
 | List history | Returns versions newest first with author, time, message and a one-line change summary |
 | View version N | Returns that snapshot, read-only |
 | Diff A to B | Compares the two snapshots field by field and returns the fields that differ (long text can use the `diff` package for line-level changes) |
-| Revert to N | Creates a new version whose snapshot equals version N and sets `revertedFrom = N`. Nothing is deleted, history only moves forward |
+| Revert to N | Creates a new version with the content of version N (title, description, severity, service, assignees, root cause, resolution notes) and sets `revertedFrom = N`. Status and team are left alone, so a revert cannot bypass the workflow. People who can no longer be assigned are left out, and a proposed or approved resolution keeps its root cause. Nothing is deleted, history only moves forward |
 | Blame (optional) | For each field, the latest revision whose `changes` include that field |
 
 **Why revert creates a new version.** Deleting or rewriting history would destroy the audit trail, which is the whole point of the feature. Reverting forward keeps who reverted, when, and why on record.
@@ -295,13 +296,13 @@ One endpoint, `GET /api/dashboard`, returns the widgets for the caller’s role.
 
 | Role | Scope | Widgets |
 | --- | --- | --- |
-| Admin | Everything | Total incidents, user and team counts, incidents by team, recent role changes, recent activity |
+| Admin | Everything | Total and unresolved incidents, user and team counts, incidents by team, recent role changes, recent activity |
 | Manager | Teams they manage | Open incidents by severity, mean time to resolve (MTTR) per team, escalations, incident trend over 30 days |
 | Team Lead | Their team | Workload per member, pending approvals queue, open incidents by status, oldest unresolved incidents |
 | SDE | Personal | My assigned incidents, my recently resolved, my proposals awaiting approval |
 | Viewer | Their team, read-only | Status summary, recent activity |
 
-**Users with several roles.** The dashboard has a “Viewing as” dropdown listing each team and the user’s role in it (for example “Platform (Team Lead)”). The selected team decides which widget set is shown.
+**Users with several roles.** The dashboard has a “Viewing as” dropdown listing each team and the user’s role in it (for example “Platform (Team Lead)”). The selected team decides which widget set is shown. An Admin can also choose the whole platform, and a Manager of several teams can choose all the teams they manage (`team=managed`).
 
 **How the numbers are computed.**
 
@@ -347,7 +348,7 @@ All routes are under `/api` and, except register and login, require a valid JWT 
 | POST | `/incidents/:id/reject-resolution` | Reject with reason | Team Lead and above |
 | POST | `/incidents/:id/close` | Close a resolved incident | Team Lead and above |
 | POST | `/incidents/:id/reopen` | Reopen with an optional reason | Team Lead and above |
-| POST | `/incidents/:id/escalate` | Escalate to a manager | Team Lead, SDE |
+| POST | `/incidents/:id/escalate` | Escalate an unresolved critical incident to a Manager of the team | Team Lead, SDE, Admin |
 | GET, POST | `/incidents/:id/comments` | List (newest first, `before`, `limit`) or add comments | Team members (not Viewer to add) |
 | GET | `/incidents/:id/activity` | Timeline | Team members |
 | GET | `/incidents/:id/history` | List revisions | Team members |
