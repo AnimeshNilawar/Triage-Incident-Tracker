@@ -52,6 +52,15 @@ describe('POST /api/auth/register', () => {
     expect(fields).toEqual(['email', 'name', 'password']);
   });
 
+  it('rejects a password over 72 bytes even when under 72 characters', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ ...validRegistration, password: '🔒'.repeat(20) });
+
+    expect(res.status).toBe(400);
+    expect(res.body.errors).toEqual([{ field: 'password', message: 'Password is too long' }]);
+  });
+
   it('does not let a client register as admin', async () => {
     const res = await request(app)
       .post('/api/auth/register')
@@ -131,6 +140,14 @@ describe('GET /api/auth/me', () => {
     const { user } = await createUser();
     const forged = jwt.sign({ sub: user._id.toString() }, 'not-the-secret');
     const res = await request(app).get('/api/auth/me').set(auth(forged));
+
+    expect(res.status).toBe(401);
+  });
+
+  it('returns 401 for a token signed with a different algorithm', async () => {
+    const { user } = await createUser();
+    const hs512 = jwt.sign({ sub: user._id.toString() }, process.env.JWT_SECRET, { algorithm: 'HS512' });
+    const res = await request(app).get('/api/auth/me').set(auth(hs512));
 
     expect(res.status).toBe(401);
   });

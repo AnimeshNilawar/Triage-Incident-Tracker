@@ -1,7 +1,6 @@
-const jwt = require('jsonwebtoken');
 const User = require('../models/User');
-const env = require('../config/env');
 const asyncHandler = require('../utils/asyncHandler');
+const { verifyToken } = require('../services/authService');
 const { UnauthorizedError } = require('../utils/AppError');
 
 // Verifies the Bearer token and loads req.user. A deactivated or deleted
@@ -14,7 +13,7 @@ const authenticate = asyncHandler(async (req, res, next) => {
 
   let payload;
   try {
-    payload = jwt.verify(token, env.jwtSecret);
+    payload = verifyToken(token);
   } catch {
     throw new UnauthorizedError('Invalid or expired token');
   }

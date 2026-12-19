@@ -9,11 +9,12 @@ const registerBody = z.object({
     .min(2, 'Name must be at least 2 characters')
     .max(80, 'Name must be at most 80 characters'),
   email,
-  // bcrypt only uses the first 72 bytes of a password.
+  // bcrypt only uses the first 72 bytes of a password, and emoji or non-Latin
+  // characters take several bytes each, so the limit is checked in bytes.
   password: z
     .string({ required_error: 'Password is required' })
     .min(8, 'Password must be at least 8 characters')
-    .max(72, 'Password must be at most 72 characters'),
+    .refine((value) => Buffer.byteLength(value, 'utf8') <= 72, 'Password is too long'),
 });
 
 const loginBody = z.object({

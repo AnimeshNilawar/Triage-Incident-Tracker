@@ -35,8 +35,8 @@ async function main() {
   if (!password) {
     throw new Error(`No account for ${email}. Register it in the app first, or pass a password to create it.`);
   }
-  if (password.length < 8 || password.length > 72) {
-    throw new Error('Password must be 8 to 72 characters.');
+  if (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
+    throw new Error('Password must be at least 8 characters and at most 72 bytes.');
   }
 
   await User.create({
