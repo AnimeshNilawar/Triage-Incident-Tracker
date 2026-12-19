@@ -194,7 +194,7 @@ Comment {
 ActivityLog {
   incident -> Incident, actor -> User,
   type: 'created' | 'status_changed' | 'assigned' | 'commented' | 'escalated' | 'reverted' | 'updated',
-  from, to, createdAt
+  from, to, note, createdAt
 }
 ```
 
@@ -341,11 +341,14 @@ All routes are under `/api` and, except register and login, require a valid JWT 
 | GET | `/incidents/:id` | Details | Team members |
 | PATCH | `/incidents/:id` | Update fields (optional `message`) | Per matrix |
 | DELETE | `/incidents/:id` | Delete | Admin |
+| POST | `/incidents/:id/investigate` | Start investigating | Assigned SDE and above |
 | POST | `/incidents/:id/propose-resolution` | Propose with root cause | Assigned SDE and above |
 | POST | `/incidents/:id/approve-resolution` | Approve and resolve | Team Lead and above |
 | POST | `/incidents/:id/reject-resolution` | Reject with reason | Team Lead and above |
+| POST | `/incidents/:id/close` | Close a resolved incident | Team Lead and above |
+| POST | `/incidents/:id/reopen` | Reopen with an optional reason | Team Lead and above |
 | POST | `/incidents/:id/escalate` | Escalate to a manager | Team Lead, SDE |
-| GET, POST | `/incidents/:id/comments` | List or add comments | Team members (not Viewer to add) |
+| GET, POST | `/incidents/:id/comments` | List (newest first, `before`, `limit`) or add comments | Team members (not Viewer to add) |
 | GET | `/incidents/:id/activity` | Timeline | Team members |
 | GET | `/incidents/:id/history` | List revisions | Team members |
 | GET | `/incidents/:id/history/:version` | One snapshot | Team members |
