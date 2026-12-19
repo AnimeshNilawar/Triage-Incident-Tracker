@@ -25,6 +25,8 @@ export function TeamProvider({ children }) {
     const current = memberships.find((m) => m.team._id === selectedId) || memberships[0] || null;
     return {
       memberships,
+      // As stored: a team id, or a dashboard view such as 'managed'.
+      selectedId,
       currentTeam: current?.team ?? null,
       currentRole: current?.role ?? null,
       selectTeam,
