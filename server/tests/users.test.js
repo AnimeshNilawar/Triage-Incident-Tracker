@@ -2,6 +2,58 @@ const request = require('supertest');
 const app = require('../src/app');
 const { createUser, createTeam, auth } = require('./helpers');
 
+describe('PATCH /api/users/:id', () => {
+  let admin;
+  let member;
+  const patch = (actor, user, path, body) =>
+    request(app)
+      .patch(`/api/users/${user.user?._id ?? user}/${path}`)
+      .set(auth(actor.token))
+      .send(body);
+
+  beforeEach(async () => {
+    admin = await createUser({ name: 'Ada', globalRole: 'admin' });
+    member = await createUser({ name: 'Rahul' });
+  });
+
+  it('lets an admin change a global role and logs it', async () => {
+    const res = await patch(admin, member, 'role', { globalRole: 'admin' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.globalRole).toBe('admin');
+    expect(res.body.data).not.toHaveProperty('passwordHash');
+
+    const dashboard = await request(app).get('/api/dashboard').set(auth(member.token));
+    expect(dashboard.body.data.role).toBe('admin');
+    expect(dashboard.body.data.widgets.roleChanges[0].text).toBe(
+      'Ada changed Rahul’s global role from Member to Admin'
+    );
+  });
+
+  it('signs a deactivated user out at once, and lets them back in later', async () => {
+    const login = () =>
+      request(app)
+        .post('/api/auth/login')
+        .send({ email: member.user.email, password: member.password });
+
+    expect((await patch(admin, member, 'status', { isActive: false })).status).toBe(200);
+    expect((await request(app).get('/api/auth/me').set(auth(member.token))).status).toBe(401);
+    expect((await login()).status).toBe(403);
+
+    await patch(admin, member, 'status', { isActive: true });
+    expect((await login()).status).toBe(200);
+  });
+
+  it('refuses non-admins, changes to your own account and bad input', async () => {
+    expect((await patch(member, admin, 'role', { globalRole: 'member' })).status).toBe(403);
+    expect((await patch(member, member, 'role', { globalRole: 'admin' })).status).toBe(403);
+    expect((await patch(admin, admin, 'role', { globalRole: 'member' })).status).toBe(422);
+    expect((await patch(admin, admin, 'status', { isActive: false })).status).toBe(422);
+    expect((await patch(admin, member, 'role', { globalRole: 'manager' })).status).toBe(400);
+    expect((await patch(admin, member, 'status', { isActive: 'no' })).status).toBe(400);
+    expect((await patch(admin, 'f'.repeat(24), 'status', { isActive: false })).status).toBe(404);
+  });
+});
+
 describe('GET /api/users', () => {
   let admin;
   let member;

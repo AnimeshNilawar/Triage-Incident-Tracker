@@ -22,7 +22,14 @@ const ROLE_LABELS = {
   viewer: 'Viewer',
 };
 
-const ROLE_CHANGE_TYPES = ['member_added', 'member_role_changed', 'member_removed'];
+const ROLE_CHANGE_TYPES = [
+  'member_added',
+  'member_role_changed',
+  'member_removed',
+  'global_role_changed',
+  'user_activated',
+  'user_deactivated',
+];
 
 const PEOPLE_AND_PLACES = [
   { path: 'actor', select: 'name' },
@@ -72,6 +79,14 @@ function describe(entry, nameOf) {
       return describeAssignment(entry, nameOf);
     case 'status_changed':
       return `moved status from ${STATUS_LABELS[from] ?? from} to ${STATUS_LABELS[to] ?? to}`;
+    case 'escalated':
+      return `escalated the incident to ${subject}`;
+    case 'global_role_changed':
+      return `changed ${subject}’s global role from ${ROLE_LABELS[from] ?? from} to ${ROLE_LABELS[to] ?? to}`;
+    case 'user_activated':
+      return `reactivated ${subject}’s account`;
+    case 'user_deactivated':
+      return `deactivated ${subject}’s account`;
     case 'member_added':
       return `added ${subject} to ${team} as ${ROLE_LABELS[to] ?? to}`;
     case 'member_role_changed':

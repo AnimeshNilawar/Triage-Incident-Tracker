@@ -5,4 +5,14 @@ async function list(req, res) {
   res.json({ success: true, data: result });
 }
 
-module.exports = { list };
+async function changeRole(req, res) {
+  const user = await userService.changeGlobalRole(req.user, req.params.id, req.body.globalRole);
+  res.json({ success: true, data: user });
+}
+
+async function changeStatus(req, res) {
+  const user = await userService.changeStatus(req.user, req.params.id, req.body.isActive);
+  res.json({ success: true, data: user });
+}
+
+module.exports = { list, changeRole, changeStatus };

@@ -40,6 +40,13 @@ move('reject-resolution', 'reject', v.rejectBody);
 move('close', 'close');
 move('reopen', 'reopen', v.reopenBody);
 
+router.post(
+  '/:id/escalate',
+  incident,
+  validate({ body: v.escalateBody }),
+  asyncHandler(incidentController.escalate)
+);
+
 router.get(
   '/:id/comments',
   incident,

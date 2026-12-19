@@ -33,6 +33,10 @@ const canRevert = leaderOnly;
 const canDelete = (user) => isAdmin(user);
 const canComment = (user, membership) => isAdmin(user) || isWorker(membership);
 
+// Escalating asks a Manager for help, so it is for the people below them.
+const canEscalate = (user, membership) =>
+  isAdmin(user) || ['team_lead', 'sde'].includes(membership?.role);
+
 // Who may be assigned an incident: an active member of its team who works
 // incidents (Viewers are read-only).
 const canBeAssigned = (membership) => isWorker(membership);
@@ -59,6 +63,7 @@ module.exports = {
   canRevert,
   canDelete,
   canComment,
+  canEscalate,
   canBeAssigned,
   getAccessibleTeamIds,
 };

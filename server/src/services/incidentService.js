@@ -8,7 +8,7 @@ const Team = require('../models/Team');
 const User = require('../models/User');
 const policy = require('../policies/incidentPolicy');
 const historyService = require('./historyService');
-const { TRANSITIONS, STATUS_LABELS } = require('./incidentWorkflow');
+const { TRANSITIONS, UNRESOLVED_STATUSES, STATUS_LABELS } = require('./incidentWorkflow');
 const { diffFields, pickVersioned } = require('../utils/diffFields');
 const escapeRegex = require('../utils/escapeRegex');
 const {
@@ -129,6 +129,63 @@ async function writeChanges(
 async function commitChanges(change) {
   await mongoose.connection.transaction((session) => writeChanges(change, session));
   return populateIncident(Incident.findById(change.incident._id));
+}
+
+// Asks a Manager of the team to step in on a critical incident. Recorded in
+// the timeline; it is not a content change, so it writes no revision.
+async function escalateIncident({ user, membership, incident, body }) {
+  if (!policy.canEscalate(user, membership)) {
+    throw new ForbiddenError('Only SDEs, team leads and admins can escalate an incident');
+  }
+  if (incident.severity !== 'critical' || !UNRESOLVED_STATUSES.includes(incident.status)) {
+    throw new UnprocessableError('Only an unresolved critical incident can be escalated');
+  }
+
+  const manager = await User.findOne({ email: body.managerEmail, isActive: true });
+  const isManager =
+    manager && (await Membership.exists({ team: incident.team, user: manager._id, role: 'manager' }));
+  if (!isManager) {
+    throw new UnprocessableError('Choose an active Manager of this team', [
+      { field: 'managerEmail', message: 'Must be an active Manager of this team' },
+    ]);
+  }
+  if (incident.escalatedTo?.equals(manager._id)) {
+    throw new UnprocessableError(`Already escalated to ${manager.name}`);
+  }
+
+  await mongoose.connection.transaction(async (session) => {
+    const updated = await Incident.findOneAndUpdate(
+      { _id: incident._id, severity: 'critical', status: { $in: UNRESOLVED_STATUSES } },
+      { $set: { escalatedTo: manager._id, escalatedAt: new Date() } },
+      { new: true, session }
+    );
+    if (!updated) {
+      throw new ConflictError('This incident was changed by someone else. Reload it and try again.');
+    }
+    await ActivityLog.create(
+      [
+        {
+          incident: incident._id,
+          actor: user._id,
+          type: 'escalated',
+          subject: manager._id,
+          note: body.reason || undefined,
+        },
+      ],
+      { session }
+    );
+  });
+  return populateIncident(Incident.findById(incident._id));
+}
+
+// Withdraws open escalations to someone who is no longer a Manager of the
+// team, so they can be escalated to someone else.
+async function clearEscalations({ teamId, userId }, session) {
+  await Incident.updateMany(
+    { team: teamId, escalatedTo: userId, status: { $in: UNRESOLVED_STATUSES } },
+    { $set: { escalatedTo: null, escalatedAt: null } },
+    { session }
+  );
 }
 
 // Writes a new version with the content of an earlier one. Nothing is
@@ -330,6 +387,8 @@ module.exports = {
   updateIncident,
   transitionIncident,
   revertIncident,
+  escalateIncident,
+  clearEscalations,
   deleteIncident,
   getIncident,
   listIncidents,

@@ -18,4 +18,8 @@ const canManageMembers = (user, membership) =>
 // change or remove the Manager role.
 const canAssignRoles = (user, ...roles) => isAdmin(user) || !roles.includes('manager');
 
-module.exports = { isAdmin, canCreateTeam, canViewTeam, canManageMembers, canAssignRoles };
+// Global roles and account status are for admins, but never their own: that
+// way nobody locks themselves out by mistake.
+const canManageUsers = (user) => isAdmin(user);
+
+module.exports = { isAdmin, canManageUsers, canCreateTeam, canViewTeam, canManageMembers, canAssignRoles };

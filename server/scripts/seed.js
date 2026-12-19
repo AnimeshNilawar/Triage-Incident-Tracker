@@ -102,6 +102,7 @@ const INCIDENTS = [
     [
       [1, 'lead2', 'edit', { assigneeEmails: [emailOf('sde2'), emailOf('lead')], severity: 'critical', message: 'Affects 8% of payments' }],
       [2, 'sde2', 'investigate'],
+      [3, 'lead2', 'escalate', { managerEmail: emailOf('manager'), reason: 'We need a contact at the bank.' }],
       [26, 'sde2', 'comment', 'The bank confirmed they rotated a certificate.'],
     ],
   ],
@@ -134,6 +135,7 @@ async function runStep(incidentId, user, action, body = {}) {
   const context = { user, membership: await membershipOf(user, incident.team), incident };
   if (action === 'comment') return commentService.addComment({ ...context, body: { body } });
   if (action === 'edit') return incidentService.updateIncident({ ...context, body });
+  if (action === 'escalate') return incidentService.escalateIncident({ ...context, body });
   return incidentService.transitionIncident(action, { ...context, body });
 }
 
@@ -152,6 +154,10 @@ async function backdate(incidentId, seen, date) {
   await Incident.collection.updateOne(
     { _id: incidentId, resolvedAt: { $gt: date } },
     { $set: { resolvedAt: date } }
+  );
+  await Incident.collection.updateOne(
+    { _id: incidentId, escalatedAt: { $gt: date } },
+    { $set: { escalatedAt: date } }
   );
 }
 

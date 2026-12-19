@@ -39,6 +39,16 @@ const transition = (action) => async (req, res) => {
   res.json({ success: true, data: incident });
 };
 
+async function escalate(req, res) {
+  const incident = await incidentService.escalateIncident({
+    user: req.user,
+    membership: req.membership,
+    incident: req.incident,
+    body: req.body,
+  });
+  res.json({ success: true, data: incident });
+}
+
 async function listComments(req, res) {
   const result = await commentService.listComments(req.incident, req.query);
   res.json({ success: true, data: result });
@@ -96,6 +106,7 @@ module.exports = {
   show,
   update,
   transition,
+  escalate,
   listComments,
   addComment,
   listActivity,

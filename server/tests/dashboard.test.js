@@ -53,6 +53,7 @@ describe('GET /api/dashboard on the seeded data', () => {
       ['Payments', 32, 1],
       ['Platform', 26, 2],
     ]);
+    expect(titles(all.widgets.escalations)).toEqual(['Card declines spike for one bank']);
     expect(all.widgets.trend).toHaveLength(30);
     expect(all.widgets.trend.reduce((sum, d) => sum + d.count, 0)).toBe(8);
 

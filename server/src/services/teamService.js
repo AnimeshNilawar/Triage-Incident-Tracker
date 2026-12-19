@@ -170,6 +170,9 @@ async function changeMemberRole(user, teamId, userId, { role }) {
       { actor: user._id, team: team._id, type: 'member_role_changed', subject: userId, from, to: role },
       session
     );
+    if (from === 'manager') {
+      await incidentService.clearEscalations({ teamId: team._id, userId: target.user }, session);
+    }
     if (!canBeAssigned(target)) {
       await incidentService.unassignFromTeam(
         { actor: user, teamId: team._id, userId: target.user, message: 'Unassigned: can no longer work incidents' },
@@ -201,6 +204,7 @@ async function removeMember(user, teamId, userId) {
       { actor: user, teamId: team._id, userId: target.user, message: 'Unassigned: left the team' },
       session
     );
+    await incidentService.clearEscalations({ teamId: team._id, userId: target.user }, session);
   });
 }
 

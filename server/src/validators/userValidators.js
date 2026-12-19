@@ -6,4 +6,13 @@ const listUsersQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-module.exports = { listUsersQuery };
+const roleBody = z.object({
+  globalRole: z.enum(['admin', 'member'], {
+    errorMap: () => ({ message: 'Global role must be admin or member' }),
+  }),
+});
+const statusBody = z.object({
+  isActive: z.boolean({ required_error: 'isActive is required', invalid_type_error: 'isActive must be true or false' }),
+});
+
+module.exports = { listUsersQuery, roleBody, statusBody };

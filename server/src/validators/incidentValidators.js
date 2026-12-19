@@ -74,6 +74,15 @@ const reason = z.string({ required_error: 'Give a reason' }).trim().max(500, 'Re
 const rejectBody = z.object({ reason: reason.min(1, 'Give a reason') });
 const reopenBody = z.object({ reason: reason.default('') });
 
+const escalateBody = z.object({
+  managerEmail: z
+    .string({ required_error: 'Choose a manager' })
+    .trim()
+    .toLowerCase()
+    .email('Choose a manager'),
+  reason: reason.default(''),
+});
+
 const emptyBody = z.object({});
 
 const commentBody = z.object({
@@ -120,6 +129,7 @@ module.exports = {
   rejectBody,
   reopenBody,
   emptyBody,
+  escalateBody,
   commentBody,
   feedQuery,
   versionParams,

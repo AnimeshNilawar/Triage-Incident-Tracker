@@ -11,10 +11,14 @@ const ACTIVITY_TYPES = [
   'member_added',
   'member_role_changed',
   'member_removed',
+  'global_role_changed',
+  'user_activated',
+  'user_deactivated',
 ];
 
 // Human-readable history. Incident entries set `incident`; membership
-// entries set `team` and `subject` (the member who was changed).
+// entries set `team` and `subject` (the member who was changed). Account
+// changes set only `subject`, and escalations `incident` and `subject`.
 const activityLogSchema = new mongoose.Schema(
   {
     incident: { type: mongoose.Schema.Types.ObjectId, ref: 'Incident' },

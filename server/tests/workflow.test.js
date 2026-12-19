@@ -152,6 +152,52 @@ describe('workflow, comments and timeline', () => {
     });
   });
 
+  describe('escalation', () => {
+    const critical = async (overrides = {}) => {
+      const incident = await incidentAt('investigating');
+      return incident.set({ severity: 'critical', ...overrides }).save();
+    };
+    const escalate = (actor, incident, to = manager) =>
+      post(actor, incident, 'escalate', { managerEmail: to.user.email, reason: 'Need help' });
+
+    it('lets SDEs and leads escalate to a Manager of the team, without a revision', async () => {
+      const incident = await critical();
+      const res = await escalate(reporter, incident);
+      expect(res.status).toBe(200);
+      expect(res.body.data).toMatchObject({ escalatedTo: { name: 'Meera' }, currentVersion: 1 });
+      const [entry] = (await get(viewer, incident, 'activity')).body.data.items;
+      expect(entry).toMatchObject({ text: 'Arpit escalated the incident to Meera', note: 'Need help' });
+
+      expect((await escalate(lead, incident)).status).toBe(422); // already escalated to them
+    });
+
+    it('refuses other roles, other people and incidents that are not critical and open', async () => {
+      const incident = await critical();
+      expect((await escalate(viewer, incident)).status).toBe(403);
+      expect((await escalate(manager, incident)).status).toBe(403);
+      expect((await escalate(outsider, incident)).status).toBe(404);
+      const toLead = await escalate(sde, incident, lead);
+      expect(toLead.status).toBe(422);
+      expect(toLead.body.errors[0].field).toBe('managerEmail');
+
+      expect((await escalate(sde, await critical({ severity: 'high' }))).status).toBe(422);
+      expect((await escalate(sde, await critical({ status: 'resolved' }))).status).toBe(422);
+    });
+
+    it('is withdrawn when the Manager leaves or changes role', async () => {
+      const incident = await critical();
+      const member = `/api/teams/${team._id}/members/${manager.user._id}`;
+      await escalate(sde, incident);
+      await request(app).patch(member).set(auth(admin.token)).send({ role: 'sde' });
+      expect((await Incident.findById(incident._id)).escalatedTo).toBeNull();
+
+      await request(app).patch(member).set(auth(admin.token)).send({ role: 'manager' });
+      expect((await escalate(sde, incident)).status).toBe(200);
+      await request(app).delete(member).set(auth(admin.token));
+      expect((await Incident.findById(incident._id)).escalatedTo).toBeNull();
+    });
+  });
+
   describe('comments', () => {
     it('lets anyone but a Viewer comment, and everyone on the team read', async () => {
       const incident = await incidentAt('open');
