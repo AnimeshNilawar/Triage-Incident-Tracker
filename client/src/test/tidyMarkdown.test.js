@@ -5,6 +5,7 @@ describe('tidyMarkdown', () => {
   it('moves spaces inside bold markers outside', () => {
     expect(tidyMarkdown('**Checkout API Failure ** The API')).toBe('**Checkout API Failure**  The API');
     expect(tidyMarkdown('Status: ** degraded**')).toBe('Status:  **degraded**');
+    expect(tidyMarkdown('Jobs are **piling up **now')).toBe('Jobs are **piling up** now');
   });
 
   it('joins a closing marker stranded on the next line (the screenshot case)', () => {

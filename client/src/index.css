@@ -268,7 +268,7 @@ a.btn {
   padding: 0.4rem 0.6rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  min-width: 180px;
+  min-width: 240px;
 }
 
 .pagination {

@@ -45,10 +45,13 @@ function unmaskCode(text, saved) {
 }
 
 const isWordChar = (char) => /[\p{L}\p{N}]/u.test(char ?? '');
+const isDigit = (char) => /\p{N}/u.test(char ?? '');
 
 // Moves spaces just inside a pair of ** markers to the outside. Only pairs
 // with a space on exactly one side are touched: "**bold **" is a slip, while
-// "2 ** 3 ** 4" has spaces on both sides and is meant literally.
+// "2 ** 3 ** 4" has spaces on both sides and is meant literally. Double-clicking
+// a word selects the space after it too, so "**bold **next" is common; only a
+// digit there ("x **2 + y **2") means an operator.
 function tidyBoldInLine(line) {
   const parts = line.split('**');
   let out = parts[0];
@@ -65,7 +68,7 @@ function tidyBoldInLine(line) {
     if (hasPartner && core && !spaceAtStart && !spaceAtEnd) {
       out += `**${inner}**${parts[i + 1]}`;
       i += 2;
-    } else if (hasPartner && core && !spaceAtStart && !isWordChar(before) && !isWordChar(after)) {
+    } else if (hasPartner && core && !spaceAtStart && !isWordChar(before) && !isDigit(after)) {
       out += `**${core}**${inner.slice(inner.trimEnd().length)}${parts[i + 1]}`;
       i += 2;
     } else if (hasPartner && core && !spaceAtEnd && !isWordChar(before) && !isWordChar(after)) {
