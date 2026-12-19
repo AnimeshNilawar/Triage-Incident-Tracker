@@ -14,7 +14,7 @@ Triage is a MERN web app where engineering teams log, assign, resolve and review
 - A fixed workflow, so an incident moves Open → Investigating → Resolution proposed → Resolved → Closed, with approvals where they matter.
 - Roles that depend on the team: the same person can be a Team Lead on one team and an SDE on another.
 - A full revision history per incident, like `git log`, with diffs and revert.
-- Dashboards that show each role only what it needs: org-wide for managers, team workload for leads, a personal queue for SDEs.
+- Dashboards that show each role only what it needs: team analytics for managers, team workload for leads, a personal queue for SDEs.
 
 **Who uses it.** Admins, managers, team leads, SDEs and read-only viewers, each with different permissions (see Roles, teams and memberships).
 
@@ -27,7 +27,7 @@ A person’s permissions in Triage depend on their role in the incident’s team
 | Role | Who they are | Main responsibility |
 | --- | --- | --- |
 | Admin | Platform owner (global role) | Manages users, teams and roles; full access |
-| Manager | Engineering or ops manager | Oversees teams, sees analytics, reassigns and closes incidents |
+| Manager | Engineering or ops manager, assigned to teams by an Admin | Oversees their teams, sees analytics, reassigns and closes incidents |
 | Team Lead | Leads one team | Triages and assigns within the team, approves resolutions |
 | SDE | Engineer | Works assigned incidents, comments, proposes resolutions |
 | Viewer | Support or stakeholder | Read-only access to the team’s incidents |
@@ -37,16 +37,22 @@ A person’s permissions in Triage depend on their role in the incident’s team
 **Rules.**
 
 - A team must always have at least one Team Lead; removing the last one is rejected.
-- Admins, managers and the team’s own lead can add, remove or re-role members of that team.
+- Only Admins are global. Managers are assigned to teams by Admins and can access only those teams.
+- Only Admins create teams, and only they can grant, change or remove the Manager role.
+- Admins, and the team’s own managers and leads, can add, remove or re-role members of that team.
+- An incident can have up to 10 assignees. They are all equal, and every assigned SDE has the full assignee rights.
+- Someone who leaves a team, or becomes a Viewer on it, is unassigned from its incidents.
 - Every membership change is written to the activity log.
 - Permissions are checked on the server for every request, using the membership for the incident’s team.
 
 ### Permissions matrix
 
+Manager rights apply only on teams the manager belongs to.
+
 | Action | Admin | Manager | Team Lead | SDE | Viewer |
 | --- | --- | --- | --- | --- | --- |
 | Create incident | Yes | Yes | Yes | Yes | No |
-| View incidents | All | All | Own team | Own team | Own team |
+| View incidents | All | Own teams | Own team | Own team | Own team |
 | Edit details | Yes | Yes | Own team | Own or assigned | No |
 | Assign or reassign | Yes | Yes | Own team | No | No |
 | Change severity | Yes | Yes | Own team | Request only | No |
@@ -58,7 +64,8 @@ A person’s permissions in Triage depend on their role in the incident’s team
 | Delete incident | Yes | No | No | No | No |
 | Comment | Yes | Yes | Yes | Yes | No |
 | Manage users and roles | Yes | No | No | No | No |
-| Manage teams and members | Yes | Yes | Own team | No | No |
+| Create teams | Yes | No | No | No | No |
+| Manage team members | Yes | Own teams | Own team | No | No |
 
 ## Features
 
@@ -68,7 +75,7 @@ Build the must-haves first; each later tier only starts once the one above works
 
 1. **Authentication.** Register and log in with email and password. Passwords are hashed with bcrypt, sessions use JWT, and protected routes exist on both API and UI.
 2. **Teams and memberships.** Create teams, add members with a role, change roles, remove members (never the last Team Lead).
-3. **Incident CRUD.** Title, description, severity (Low, Medium, High, Critical), status, affected service, team, assignee and creator.
+3. **Incident CRUD.** Title, description, severity (Low, Medium, High, Critical), status, affected service, team, assignees and creator.
 4. **Status workflow with approval.** Open → Investigating → Resolution proposed → Resolved → Closed. An SDE proposes a resolution with root cause notes; a Team Lead or above approves or rejects it. Invalid jumps are refused by the server.
 5. **Git-like history.** Every change to an incident creates a numbered revision with a snapshot and a field-level diff. Users can list versions, view any version, compare two, and revert.
 6. **Comments.** Add and read comments on an incident.
@@ -103,16 +110,16 @@ Moves run left to right; a rejected proposal returns to Investigating, and the h
 **Typical lifecycle.**
 
 1. **Report.** A user with a team role clicks New incident and fills in title, description, severity, service and team. The incident is saved as Open, revision 1 is written, and the timeline records the creation.
-2. **Triage.** A Team Lead assigns an owner and moves the incident to Investigating. Both changes create revisions and timeline entries.
-3. **Investigate.** The assignee and teammates add comments. If the impact grows, severity is raised, and a Critical incident can be escalated to a Manager.
-4. **Propose a fix.** The assignee (an SDE) enters root cause and resolution notes and proposes a resolution, which moves the incident to Resolution proposed.
+2. **Triage.** A Team Lead assigns one or more people and moves the incident to Investigating. Both changes create revisions and timeline entries.
+3. **Investigate.** The assignees and teammates add comments. If the impact grows, severity is raised, and a Critical incident can be escalated to a Manager.
+4. **Propose a fix.** An assignee (an SDE) enters root cause and resolution notes and proposes a resolution, which moves the incident to Resolution proposed.
 5. **Review.** A Team Lead approves it, which sets Resolved and stores `resolvedAt` and the approver, or rejects it with a reason, which sends it back to Investigating.
 6. **Close.** After review, a Team Lead or Manager closes the incident. A Resolved or Closed incident can be reopened if the problem returns.
 7. **Learn.** Managers use the dashboard (MTTR, trends, escalations) and the History tab to see exactly what changed and who changed it.
 
 **What one edit does inside the server.** The request passes `authenticate` (who are you), `loadMembership` (what is your role on this team), validation (is the input legal), the policy (are you allowed), and then `incidentService.update`, which computes the diff, bumps the version atomically, saves the revision and writes the activity entry before the response is sent.
 
-**What each role sees.** The same incident list shows an Admin or Manager every team, but a Team Lead, SDE or Viewer only the teams they belong to. Buttons such as Assign, Approve and Revert appear only when the role allows them, and the API rejects the request anyway if someone bypasses the UI.
+**What each role sees.** The same incident list shows an Admin every team, and everyone else, Managers included, only the teams they belong to. Buttons such as Assign, Approve and Revert appear only when the role allows them, and the API rejects the request anyway if someone bypasses the UI.
 
 ## Architecture and tech stack
 
@@ -166,7 +173,7 @@ Incident {
   severity: 'low' | 'medium' | 'high' | 'critical',
   status: 'open' | 'investigating' | 'resolution_proposed' | 'resolved' | 'closed',
   service, team -> Team,
-  assignee -> User, createdBy -> User,
+  assignees: [-> User], createdBy -> User,
   rootCause, resolutionNotes, resolvedAt,
   escalatedTo -> User, escalatedAt,
   currentVersion, createdAt, updatedAt
@@ -191,7 +198,7 @@ ActivityLog {
 }
 ```
 
-**Indexes.** `Incident` gets indexes on `team`, `status`, `severity`, `service`, `assignee` and `createdAt`, plus a text index on `title`. `Membership` has the unique `(user, team)` index and an index on `team`. `IncidentRevision` has the unique `(incident, version)` index.
+**Indexes.** `Incident` gets indexes on `team`, `status`, `severity`, `service`, `assignees` and `createdAt`, plus a text index on `title`. `Membership` has the unique `(user, team)` index and an index on `team`. `IncidentRevision` has the unique `(incident, version)` index.
 
 **References vs embedding.** Comments, revisions and activity entries are separate collections that reference the incident. They grow without limit, and embedding them would bloat the incident document and make pagination harder.
 
@@ -213,7 +220,7 @@ Every change to an incident is saved as a numbered, immutable revision, so the f
 5. It writes the new `IncidentRevision` (snapshot, changes, message, author) and an `ActivityLog` entry.
 6. Ideally steps 4 and 5 run inside a MongoDB transaction; if Atlas free tier makes that awkward, the unique `(incident, version)` index is the safety net.
 
-**What is versioned.** Title, description, severity, status, assignee, service, team, root cause and resolution notes. Comments are not versioned because they already form an append-only log of their own.
+**What is versioned.** Title, description, severity, status, assignees, service, team, root cause and resolution notes. Comments are not versioned because they already form an append-only log of their own.
 
 **Operations.**
 
@@ -275,7 +282,7 @@ const canAssign = (user, membership) =>
 const canEdit = (user, membership, incident) =>
   canAssign(user, membership) ||
   (membership?.role === 'sde' &&
-    [incident.createdBy, incident.assignee].some(id => id?.equals(user._id)));
+    [incident.createdBy, ...incident.assignees].some(id => id?.equals(user._id)));
 ```
 
 **Scoped queries.** List and dashboard endpoints build their filter from the user’s memberships. `getAccessibleTeamIds(user)` returns every team the user belongs to (all teams for an admin), and each query starts with `{ team: { $in: teamIds } }`. This is enforced in the backend, because hiding buttons in the UI is not security.
@@ -289,7 +296,7 @@ One endpoint, `GET /api/dashboard`, returns the widgets for the caller’s role.
 | Role | Scope | Widgets |
 | --- | --- | --- |
 | Admin | Everything | Total incidents, user and team counts, incidents by team, recent role changes, recent activity |
-| Manager | Teams they manage (or all) | Open incidents by severity, mean time to resolve (MTTR) per team, escalations, incident trend over 30 days |
+| Manager | Teams they manage | Open incidents by severity, mean time to resolve (MTTR) per team, escalations, incident trend over 30 days |
 | Team Lead | Their team | Workload per member, pending approvals queue, open incidents by status, oldest unresolved incidents |
 | SDE | Personal | My assigned incidents, my recently resolved, my proposals awaiting approval |
 | Viewer | Their team, read-only | Status summary, recent activity |
@@ -301,7 +308,7 @@ One endpoint, `GET /api/dashboard`, returns the widgets for the caller’s role.
 - **Counts by severity or status:** `$match` on the accessible teams, then `$group` by the field with `$sum: 1`.
 - **MTTR:** `$match` resolved incidents, `$project` the duration `resolvedAt - createdAt`, then `$group` by team with `$avg`.
 - **30-day trend:** `$match` on `createdAt >= now - 30 days`, then `$group` by day using `$dateToString`.
-- **Workload per member:** `$match` open incidents in the team, then `$group` by `assignee`.
+- **Workload per member:** `$match` open incidents in the team, then `$unwind` and `$group` by `assignees`.
 
 ```js
 Incident.aggregate([
@@ -324,7 +331,8 @@ All routes are under `/api` and, except register and login, require a valid JWT 
 | GET | `/users` | List users (assignee dropdown, admin panel) | Any user (admin sees more) |
 | PATCH | `/users/:id/role` | Change global role | Admin |
 | PATCH | `/users/:id/status` | Activate or deactivate | Admin |
-| GET, POST | `/teams` | List or create teams | Manager, Admin |
+| GET | `/teams` | List the teams you belong to (Admin: all) | Any user |
+| POST | `/teams` | Create a team | Admin |
 | POST | `/teams/:id/members` | Add member with a role | Team Lead (own), Manager, Admin |
 | PATCH | `/teams/:id/members/:userId` | Change member role | Team Lead (own), Manager, Admin |
 | DELETE | `/teams/:id/members/:userId` | Remove member | Team Lead (own), Manager, Admin |
@@ -383,7 +391,7 @@ Testing covers the workflows that matter most: access control, the status workfl
 - **Auth:** register and login succeed; wrong password returns 401; a missing or expired token returns 401; a deactivated user cannot log in.
 - **Incidents:** create with valid data returns 201; invalid payloads return 400 with field errors; a bad ObjectId returns 400; filters and pagination return the right rows.
 - **Status workflow:** each allowed move works; an invalid jump returns 422; propose, approve and reject produce the right status, `resolvedAt` and approver.
-- **Permissions:** an SDE cannot assign, approve or delete (403); a Team Lead cannot read another team’s incident (404); a Manager sees all teams; a user with two memberships gets the right permissions on each team.
+- **Permissions:** an SDE cannot assign, approve or delete (403); a Team Lead cannot read another team’s incident (404); a Manager sees only their own teams; a user with two memberships gets the right permissions on each team.
 - **Teams:** the last Team Lead cannot be removed; only allowed roles can add members.
 - **Revisions:** every update creates exactly one revision; an update with no changes creates none; `changes` contains only fields that actually changed; revert creates a new version and deletes nothing; two simultaneous edits never produce the same version number.
 - **Dashboard:** counts match seeded data, and a Team Lead’s numbers exclude other teams.
