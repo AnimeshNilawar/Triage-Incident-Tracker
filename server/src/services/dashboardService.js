@@ -47,9 +47,11 @@ async function resolveView(user, team) {
 const inTeams = (teamIds) => ({ team: { $in: teamIds } });
 const unresolvedIn = (teamIds) => ({ ...inTeams(teamIds), status: { $in: UNRESOLVED_STATUSES } });
 
+const LIST_FIELDS = 'title severity status team assignees createdAt resolvedAt escalatedTo escalatedAt';
+
 function listIncidents(filter, sort, limit = LIST_SIZE) {
   return Incident.find(filter)
-    .select('title severity status team assignees createdAt resolvedAt escalatedTo escalatedAt')
+    .select(LIST_FIELDS)
     .sort(sort)
     .limit(limit)
     .populate([
@@ -172,10 +174,11 @@ const WIDGETS = {
   team_lead: async (user, teamIds) => ({
     workload: await workload(teamIds),
     openByStatus: await countBy('status', UNRESOLVED_STATUSES, unresolvedIn(teamIds)),
+    // With the root cause, so a proposal can be judged from the dashboard.
     pendingApprovals: await listIncidents(
       { ...inTeams(teamIds), status: 'resolution_proposed' },
       { updatedAt: 1 }
-    ),
+    ).select(`${LIST_FIELDS} rootCause`),
     oldestUnresolved: await listIncidents(unresolvedIn(teamIds), { createdAt: 1 }, OLDEST_SIZE),
   }),
   sde: async (user, teamIds) => ({

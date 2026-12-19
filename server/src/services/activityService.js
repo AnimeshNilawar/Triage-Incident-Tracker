@@ -114,6 +114,7 @@ async function toReadable(entries) {
   return entries.map((entry) => ({
     _id: entry._id,
     type: entry.type,
+    actor: entry.actor ?? undefined,
     text: `${entry.actor?.name ?? 'A deleted user'} ${describe(entry, nameOf)}`,
     note: entry.note,
     incident: entry.incident ?? undefined,

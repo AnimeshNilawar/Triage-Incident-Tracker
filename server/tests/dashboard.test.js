@@ -39,6 +39,7 @@ describe('GET /api/dashboard on the seeded data', () => {
     expect(widgets.roleChanges[0].text).toBe('Asha Admin added Neha Sde to Payments as SDE');
     expect(widgets.recentActivity).toHaveLength(10);
     expect(widgets.recentActivity[0]).toMatchObject({
+      actor: { name: 'Arjun Lead' },
       text: 'Arjun Lead created the incident',
       incident: { title: 'Checkout button unresponsive on Safari' },
     });
@@ -74,6 +75,7 @@ describe('GET /api/dashboard on the seeded data', () => {
       'Priya Lead': 0,
     });
     expect(titles(widgets.pendingApprovals)).toEqual(['API latency above 2s at peak']);
+    expect(widgets.pendingApprovals[0].rootCause).toContain('connection pool');
     expect(titles(widgets.oldestUnresolved)).toEqual([
       'Alert emails are sent twice',
       'Nightly backup skipped a run',
