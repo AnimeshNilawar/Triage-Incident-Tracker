@@ -14,17 +14,39 @@ export const ROLE_LABELS = {
 
 const isAdmin = (user) => user?.globalRole === 'admin';
 const isTeamLeader = (role) => role === 'manager' || role === 'team_lead';
+const isWorker = (role) => isTeamLeader(role) || role === 'sde';
 
-// Each rule gets { user, role } where role is the user's role on the team in
-// question (null when they are not a member).
+const sameUser = (ref, userId) => Boolean(ref) && String(ref._id ?? ref) === String(userId);
+const isAssignee = (user, incident) => sameUser(incident?.assignee, user?._id);
+const isCreatorOrAssignee = (user, incident) =>
+  sameUser(incident?.createdBy, user?._id) || isAssignee(user, incident);
+
+const leaderOnly = ({ user, role }) => isAdmin(user) || isTeamLeader(role);
+
+// Each rule gets { user, role, incident? } where role is the user's role on
+// the team in question (null when they are not a member).
 const rules = {
-  // teamPolicy.canCreateTeam
+  // teamPolicy
   createTeam: ({ user }) => isAdmin(user),
-  // teamPolicy.canManageMembers
-  manageMembers: ({ user, role }) => isAdmin(user) || isTeamLeader(role),
-  // teamPolicy.canAssignRoles with 'manager'
+  manageMembers: leaderOnly,
   assignManagerRole: ({ user }) => isAdmin(user),
   manageUsers: ({ user }) => isAdmin(user),
+
+  // incidentPolicy
+  createIncident: ({ user, role }) => isAdmin(user) || isWorker(role),
+  editIncident: ({ user, role, incident }) =>
+    leaderOnly({ user, role }) || (role === 'sde' && isCreatorOrAssignee(user, incident)),
+  assignIncident: leaderOnly,
+  changeSeverity: leaderOnly,
+  moveToInvestigating: ({ user, role, incident }) =>
+    leaderOnly({ user, role }) || (role === 'sde' && isAssignee(user, incident)),
+  proposeResolution: ({ user, role, incident }) =>
+    leaderOnly({ user, role }) || (role === 'sde' && isAssignee(user, incident)),
+  approveResolution: leaderOnly,
+  closeOrReopen: leaderOnly,
+  revertIncident: leaderOnly,
+  deleteIncident: ({ user }) => isAdmin(user),
+  comment: ({ user, role }) => isAdmin(user) || isWorker(role),
 };
 
 export function can(action, context) {
